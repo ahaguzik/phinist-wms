@@ -60,8 +60,8 @@
     if (!B.list) { call('api_backups').then(l => { B.list = l; ext.render(); }).catch(e => ext.toast(String(e.message || e))); }
     const rows = (B.list || []).map(b => `<tr class="${b.status === 'OK' ? 'in' : 'out'}"><td>${esc(b.ts)}</td><td>${b.status === 'OK' ? '<span class="b s">OK</span>' : '<span class="b r">Ошибка</span>'}</td><td>${esc(b.reason)}</td><td>${esc(b.who)}</td><td class="num">${esc(b.kb)}</td><td>${b.xlsx ? `<a href="${esc(b.xlsx)}" target="_blank" rel="noopener">xlsx</a>` : esc(b.err)}</td><td>${b.json ? `<button class="sm" data-a="bkRestore" data-v="${esc(b.json)}">Восстановить</button>` : ''}</td></tr>`).join('');
     return `<div class="top"><h2>Резервные копии</h2><div class="row"><button class="sm" data-a="bkJson">Скачать JSON сейчас</button><button class="pri" data-a="bkNow">Сделать копию сейчас</button></div></div>
-    <div class="kpis"><div class="kpi ${bi.overdue ? 'r' : ''}"><b>${bi.hours === null || bi.hours === undefined ? '—' : bi.hours + ' ч'}</b><span>с последней успешной копии${bi.last ? ' (' + esc(bi.last) + ')' : ''}</span></div><div class="kpi"><b>03:00</b><span>ежедневная копия, проверка каждый час</span></div><div class="kpi"><b>30 дн.</b><span>хранение копий в Drive</span></div><div class="kpi ${bi.triggers ? '' : 'r'}"><b>${bi.triggers ? 'Вкл.' : 'Выкл.'}</b><span>расписание бэкапа</span></div></div>
-    <p class="mut">Копия состоит из двух файлов в папке Drive «Phinist WMS — резервные копии»: таблица целиком в xlsx и все данные в JSON. Если копия не сделалась, владелец получит письмо, а через час система повторит попытку.${window.__WMS_SS ? ` <a href="${esc(window.__WMS_SS)}" target="_blank" rel="noopener">Открыть Google Таблицу</a>` : ''}</p>
+    <div class="kpis"><div class="kpi ${bi.overdue ? 'r' : ''}"><b>${bi.hours === null || bi.hours === undefined ? '—' : bi.hours + ' ч'}</b><span>с последней успешной копии${bi.last ? ' (' + esc(bi.last) + ')' : ''}</span></div><div class="kpi"><b>${String((bi.cfg||{}).hour??3).padStart(2,'0')}:00</b><span>ежедневная копия, проверка каждый час</span></div><div class="kpi"><b>${(bi.cfg||{}).keepDays||30} дн.</b><span>хранение копий в Drive</span></div><div class="kpi ${bi.triggers ? '' : 'r'}"><b>${bi.triggers ? 'Вкл.' : 'Выкл.'}</b><span>расписание бэкапа</span></div></div>
+    <p class="mut">Время и срок хранения меняются в <a href="#settings">«Настройках»</a>. Копия состоит из двух файлов в папке Drive «Phinist WMS — резервные копии»: таблица целиком в xlsx и все данные в JSON. Если копия не сделалась, владелец получит письмо, а через час система повторит попытку.${window.__WMS_SS ? ` <a href="${esc(window.__WMS_SS)}" target="_blank" rel="noopener">Открыть Google Таблицу</a>` : ''}</p>
     <div class="scroll"><table class="stack"><thead><tr><th>Время</th><th>Статус</th><th>Причина</th><th>Кто</th><th class="num">КБ</th><th>Файл</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="7">${B.list ? 'Копий пока нет' : 'Загрузка…'}</td></tr>`}</tbody></table></div>`;
   }
   const actions = {
@@ -78,6 +78,12 @@
     catch (e) { ext.toast('Ошибка: ' + (e.message || e)); }
   }
 
+  window.__wmsRemote = {
+    users: () => call('api_users'),
+    saveUsers: l => call('api_saveUsers', l),
+    backupCfg: () => call('api_backupCfg'),
+    saveBackupCfg: c => call('api_saveBackupCfg', c)
+  };
   window.__wmsExt = api => {
     ext = api;
     Object.assign(api.A, actions);

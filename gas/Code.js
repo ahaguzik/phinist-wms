@@ -80,7 +80,7 @@ function installTriggers() {
   ScriptApp.getProjectTriggers()
     .filter(t => ['scheduledBackup', 'backupWatchdog'].includes(t.getHandlerFunction()))
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('scheduledBackup').timeBased().everyDays(1).atHour(APP.backupHour).inTimezone(TZ).create();
+  ScriptApp.newTrigger('scheduledBackup').timeBased().everyDays(1).atHour(backupCfg_().hour).inTimezone(TZ).create();
   ScriptApp.newTrigger('backupWatchdog').timeBased().everyHours(1).create();
   PropertiesService.getScriptProperties().setProperty('TRIGGERS_AT', new Date().toISOString());
 }
@@ -108,8 +108,16 @@ function currentUser_() {
   const rows = ss_().getSheetByName(USERS_SHEET).getDataRange().getValues().slice(1);
   const r = rows.find(x => String(x[0]).trim().toLowerCase() === email && x[3] !== false && String(x[3]).toUpperCase() !== 'FALSE');
   if (!r) throw new Error('Доступ запрещён для ' + email + '. Попросите руководителя добавить вас на лист «Пользователи».');
-  const role = APP.roles.includes(r[2]) ? r[2] : 'Кладовщик';
+  const roles = allowedRoles_();
+  const role = roles.includes(r[2]) ? r[2] : 'Кладовщик';
   return {email: email, name: String(r[1] || ''), role: role, admin: role === APP.admin};
+}
+/** Роли: стандартные + созданные в «Настройках» (cfg.roles на листе «Настройки»). */
+function allowedRoles_() {
+  const cfg = readMeta_(ss_()).cfg || {};
+  const set = APP.roles.slice();
+  Object.keys(cfg.roles || {}).forEach(k => { if (cfg.roles[k] === null) { const i = set.indexOf(k); if (i > 0) set.splice(i, 1); } else if (!set.includes(k)) set.push(k); });
+  return set;
 }
 function requireAdmin_() { const u = currentUser_(); if (!u.admin) throw new Error('Действие доступно только роли «' + APP.admin + '».'); return u; }
 
@@ -243,6 +251,10 @@ function api_save(patch) {
   const user = currentUser_();
   return withLock_(() => {
     const ss = ss_();
+    if (!user.admin && patch.meta && patch.meta.cfg) {
+      const cur = readMeta_(ss).cfg || {};
+      if (JSON.stringify(cur.roles || {}) !== JSON.stringify(patch.meta.cfg.roles || {})) throw new Error('Менять роли может только «' + APP.admin + '».');
+    }
     Object.keys(patch.tables || {}).forEach(k => {
       if (!TABLES[k]) return;
       const t = patch.tables[k];
@@ -254,6 +266,52 @@ function api_save(patch) {
 }
 
 function api_rev() { return rev_(); }
+
+/* ---------------- Настройки: пользователи и бэкап ---------------- */
+function api_users() {
+  requireAdmin_();
+  const sh = ss_().getSheetByName(USERS_SHEET);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().filter(r => r[0] !== '')
+    .map(r => ({email: String(r[0]).trim().toLowerCase(), name: String(r[1] || ''), role: String(r[2] || ''), active: !(r[3] === false || String(r[3]).toUpperCase() === 'FALSE')}));
+}
+function api_saveUsers(list) {
+  const me = requireAdmin_();
+  const roles = allowedRoles_();
+  const seen = {};
+  const rows = (list || []).map(u => {
+    const email = String(u.email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Неверный email: ' + email);
+    if (seen[email]) throw new Error('Email повторяется: ' + email);
+    seen[email] = 1;
+    if (!roles.includes(u.role)) throw new Error('Неизвестная роль: ' + u.role);
+    return [email, String(u.name || ''), u.role, u.active !== false];
+  });
+  const self = rows.find(r => r[0] === me.email);
+  if (!self || self[2] !== APP.admin || !self[3]) throw new Error('Нельзя убрать у себя роль «' + APP.admin + '» или отключить себя.');
+  return withLock_(() => {
+    const sh = ss_().getSheetByName(USERS_SHEET);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent();
+    if (rows.length) sh.getRange(2, 1, rows.length, 4).setValues(rows);
+    sh.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(roles, true).build());
+    return rows.length;
+  });
+}
+function backupCfg_() {
+  const p = PropertiesService.getScriptProperties();
+  return {hour: Number(p.getProperty('BACKUP_HOUR') || APP.backupHour), keepDays: Number(p.getProperty('KEEP_DAYS') || APP.keepDays), maxAge: Number(p.getProperty('MAX_AGE') || APP.maxAgeHours)};
+}
+function api_backupCfg() { requireAdmin_(); return backupCfg_(); }
+function api_saveBackupCfg(c) {
+  requireAdmin_();
+  const hour = Math.round(Number(c.hour)), keep = Math.round(Number(c.keepDays)), age = Math.round(Number(c.maxAge));
+  if (!(hour >= 0 && hour <= 23)) throw new Error('Час от 0 до 23');
+  if (!(keep >= 7 && keep <= 365)) throw new Error('Хранение от 7 до 365 дней');
+  if (!(age >= 25 && age <= 168)) throw new Error('Порог тревоги от 25 до 168 часов');
+  PropertiesService.getScriptProperties().setProperties({BACKUP_HOUR: String(hour), KEEP_DAYS: String(keep), MAX_AGE: String(age)});
+  installTriggers();
+  return backupCfg_();
+}
 
 function api_backupNow() { const u = requireAdmin_(); return backupNow_('Вручную', u.email); }
 function api_backups() {
@@ -325,7 +383,7 @@ function backupNow_(reason, who) {
 }
 
 function prune_(folder) {
-  const limit = Date.now() - APP.keepDays * 864e5;
+  const limit = Date.now() - backupCfg_().keepDays * 864e5;
   const it = folder.getFiles();
   while (it.hasNext()) { const f = it.next(); if (f.getDateCreated().getTime() < limit) f.setTrashed(true); }
 }
@@ -333,8 +391,8 @@ function prune_(folder) {
 function backupStatus_() {
   const last = PropertiesService.getScriptProperties().getProperty('LAST_BACKUP_OK');
   const hours = last ? (Date.now() - new Date(last).getTime()) / 36e5 : null;
-  return {last: last ? fmtDate_(new Date(last)) : '', hours: hours === null ? null : Math.round(hours), overdue: hours === null || hours > APP.maxAgeHours,
-          triggers: !!PropertiesService.getScriptProperties().getProperty('TRIGGERS_AT')};
+  return {last: last ? fmtDate_(new Date(last)) : '', hours: hours === null ? null : Math.round(hours), overdue: hours === null || hours > backupCfg_().maxAge,
+          triggers: !!PropertiesService.getScriptProperties().getProperty('TRIGGERS_AT'), cfg: backupCfg_()};
 }
 
 /* ---------------- Служебное ---------------- */
