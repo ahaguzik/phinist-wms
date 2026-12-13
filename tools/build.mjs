@@ -13,5 +13,16 @@ html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '');
 // Apps Script (HtmlService) вырезает и подменяет теги <title> по всей странице, даже внутри скриптов,
 // и ломает JS (ошибка «__wmsBoot is not a function»). Внутри <script> прячем такие теги за \x74.
 html = html.replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, body, z) => a + body.replace(/<(\/?)title/gi, (t, sl) => '<' + (sl ? '\\/' : '') + '\\x74itle') + z);
+// Apps Script вырезает из страницы всё от «/*» до «*/», не глядя на строки. Поэтому «image/*» в шаблоне
+// съедал кусок кода до ближайшего «*/» (ошибка «__wmsBoot is not a function»). Прячем «/*» внутри строк
+// и проверяем, что после такой же грубой чистки скрипты остаются валидным JS.
+html = html.replace(/image\/\*/g, 'image/\\x2a');
+{
+  const vm = await import('node:vm');
+  const stripped = html.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of stripped.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) {
+    try { new vm.Script(m[1]); } catch (e) { throw new Error('Скрипт сломается в Apps Script (вырезание /* */): ' + e.message); }
+  }
+}
 writeFileSync(root + 'gas/index.html', html);
 console.log('gas/index.html', Math.round(html.length / 1024), 'КБ');

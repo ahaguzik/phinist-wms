@@ -121,7 +121,6 @@
     try { window.__wmsBoot(); } catch (e) {
       console.error(e);
       const ss = [...document.scripts], big = ss.slice().sort((a, b) => b.text.length - a.text.length)[0];
-      try { google.script.run.api_debugDump(ss.map(x => x.text).join('\n/*=====SCRIPT=====*/\n'), (window.__wmsErrs || []).join(' | ')); } catch (_) {}
       throw new Error(String(e && e.message || e) + ' {диагностика: ошибки=' + (window.__wmsErrs.join(' | ') || 'нет') + '; скрипты=' + ss.map(x => x.text.length).join(',') + '; хвост=' + (big ? big.text.slice(-80) : '') + '}');
     }
     booted = true;
