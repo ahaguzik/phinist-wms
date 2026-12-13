@@ -2,6 +2,8 @@
    Подключается перед основным скриптом прототипа при сборке gas/index.html. */
 (function () {
   window.__WMS_GAS = true;
+  window.__wmsErrs = [];
+  window.addEventListener('error', e => window.__wmsErrs.push((e.message || 'error') + ' [' + (e.lineno || 0) + ':' + (e.colno || 0) + ']'));
   const TABLE_KEYS = {parts:'id', sups:'id', models:'id', cars:'plate', kits:'id', posts:'n', staff:null, repairs:'id', pos:'id', moves:null, responses:'id', remote:'id', tasks:'id', counts:'id', labels:'id'};
   let synced = null, timer = null, saving = false, dirty = false, ext = null, boot = null, rev = 0, status = 'ok';
 
@@ -116,7 +118,11 @@
   let booted = false, loading = false;
   function bootWith(user, state) {
     window.__WMS_USER = user; window.__WMS_STATE = state;
-    try { window.__wmsBoot(); } catch (e) { console.error(e); document.getElementById('main').innerHTML = `<div class="pan" style="max-width:560px;margin:40px auto"><h2>Ошибка при запуске</h2><p>${String(e && e.message || e).replace(/</g, '&lt;')}</p><p class="mut">Пришлите этот текст разработчику.</p></div>`; throw e; }
+    try { window.__wmsBoot(); } catch (e) {
+      console.error(e);
+      const ss = [...document.scripts], big = ss.slice().sort((a, b) => b.text.length - a.text.length)[0];
+      throw new Error(String(e && e.message || e) + ' {диагностика: ошибки=' + (window.__wmsErrs.join(' | ') || 'нет') + '; скрипты=' + ss.map(x => x.text.length).join(',') + '; хвост=' + (big ? big.text.slice(-80) : '') + '}');
+    }
     booted = true;
     if (state) synced = snapshot(ext.getSt());
   }
