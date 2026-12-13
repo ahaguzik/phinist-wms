@@ -1,5 +1,5 @@
-/* Phinist WMS — связь интерфейса с Google Таблицей через google.script.run.
-   Подключается перед основным скриптом прототипа при сборке gas/index.html. */
+/* Phinist WMS — связь интерфейса с Google Таблицей: загрузка, сохранение правок, кэш, бэкапы.
+   Запросы к серверу идут через window.__wmsCall (src/web-auth.js). Подключается сборкой перед основным скриптом. */
 (function () {
   window.__WMS_GAS = true;
   window.__wmsErrs = [];
@@ -7,7 +7,7 @@
   const TABLE_KEYS = {parts:'id', sups:'id', models:'id', cars:'plate', kits:'id', posts:'n', staff:null, repairs:'id', pos:'id', moves:null, responses:'id', remote:'id', tasks:'id', counts:'id', labels:'id'};
   let synced = null, timer = null, saving = false, dirty = false, ext = null, boot = null, rev = 0, status = 'ok';
 
-  const call = (fn, ...args) => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
+  const call = (fn, ...args) => window.__wmsCall(fn, ...args);
   /* ---------- Кэш в браузере: интерфейс открывается сразу на последних данных ---------- */
   const CK = 'phinist-wms-cache-v1';
   let fresh = false, dataAt = null;
@@ -106,10 +106,11 @@
     api.views.backup = ['Резервные копии', vBackup];
     const bell = document.getElementById('bell');
     if (bell && !document.getElementById('sync')) bell.insertAdjacentHTML('beforebegin', '<button type="button" id="dage" class="dage" data-a="dataRefresh"></button><span id="sync" class="sync" data-s="ok">Сохранено</span>');
+    if (bell && !document.getElementById('logout')) { const u = window.__WMS_USER || {}; bell.insertAdjacentHTML('afterend', `<button type="button" class="ib" id="logout" data-logout aria-label="Выйти" title="${ext.esc(u.email ? 'Вы вошли как ' + u.email + '. Выйти' : 'Выйти')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg></button>`); }
   };
 
   function fatal(msg) {
-    document.getElementById('main').innerHTML = `<div class="pan" style="max-width:560px;margin:40px auto"><h2>Нет доступа</h2><p>${String(msg).replace(/</g, '&lt;')}</p><p class="mut">Вход выполняется через ваш Google-аккаунт. Если вы вошли не под тем аккаунтом, смените его в Google и обновите страницу.</p></div>`;
+    document.getElementById('main').innerHTML = `<div class="pan" style="max-width:560px;margin:40px auto"><h2>Нет доступа</h2><p>${String(msg).replace(/</g, '&lt;')}</p><p class="mut">Вход выполняется через ваш Google-аккаунт (Gmail).</p><div class="row"><button class="pri" data-logout>Войти под другим аккаунтом</button><button onclick="location.reload()">Обновить</button></div></div>`;
   }
 
   /* ---------- Запуск ---------- */
@@ -152,12 +153,15 @@
     } catch (e) {
       const msg = String(e && e.message || e);
       if (/Доступ запрещён|Не удалось определить/.test(msg)) { cacheClear(); fatal(msg); return; }
-      if (!booted) { fatal(msg + '. Обновите страницу. Если не помогает, откройте приложение в окне инкогнито и войдите только под одним Google-аккаунтом: Google часто ломает такие приложения, когда в браузере открыто несколько аккаунтов сразу.'); return; }
+      if (/войти заново|Сессия/i.test(msg)) return;
+      if (!booted) { fatal(msg + '. Проверьте интернет и обновите страницу.'); return; }
       setAge('off'); setStatus('err', 'Нет связи с таблицей, правки сохранятся позже');
       setTimeout(refresh, 30000);
     } finally { loading = false; }
   }
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
+    if (window.__wmsAuthPending && !(await window.__wmsAuthPending())) return;
+    if (!window.__wmsAuthReady()) return;
     const c = cacheRead();
     if (c) {
       dataAt = c.at; rev = c.rev || 0; B.info = c.backup || null; window.__WMS_SS = c.ss || '';

@@ -1,29 +1,51 @@
-// Сборка gas/index.html из прототипа: встраивает логотип и адаптер Google Таблицы.
+// Сборка сайта (PWA) в dist/ из прототипа + генерация gas/Config.js из web/config.json.
 // Запуск: node tools/build.mjs
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, writeFileSync, mkdirSync, cpSync, rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import vm from 'node:vm';
 const root = new URL('..', import.meta.url).pathname;
-let html = readFileSync(root + 'prototype/index.html', 'utf8');
-const logo = 'data:image/png;base64,' + readFileSync(root + 'prototype/assets/phinist-logo.png').toString('base64');
-html = html.replaceAll('src="assets/phinist-logo.png"', `src="${logo}"`);
-const adapter = readFileSync(root + 'src/gas-adapter.js', 'utf8');
+const read = p => readFileSync(root + p, 'utf8');
+const cfg = JSON.parse(read('web/config.json'));
+
+// 1. Настройки для сервера Apps Script (адрес сайта и Google Client ID)
+writeFileSync(root + 'gas/Config.js', `// Создаётся автоматически из web/config.json (node tools/build.mjs). Не править вручную.\nconst WEB_CONFIG = ${JSON.stringify({appUrl: cfg.appUrl, clientId: cfg.clientId}, null, 2)};\n`);
+
+// 2. Страница приложения
+let html = read('prototype/index.html');
 const mark = '<script>\nwindow.__wmsBoot=function(){';
 if (!html.includes(mark)) throw new Error('Не найден основной скрипт прототипа');
-html = html.replace(mark, `<script>\n${adapter}\n</script>\n${mark}`);
+const inject = `<script>window.__WMS_CFG=${JSON.stringify(cfg)};window.__WMS_GAS=true;</script>\n<script>\n${read('src/web-auth.js')}\n</script>\n<script>\n${read('src/data-adapter.js')}\n</script>\n`;
+html = html.replace(mark, inject + mark);
 html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '');
-// Apps Script при публикации вырезает из скриптов то, что считает комментариями «//…» и «/*…*/», и ошибается
-// внутри строк и шаблонов: «//» в base64 логотипа и «image/*» съедали код до конца строки или до «*/»
-// (ошибка «__wmsBoot is not a function»). Поэтому внутри <script> экранируем «/» там, где получаются «//» и «/*»,
-// и проверяем, что после грубого вырезания всех комментариев скрипты остаются валидным JS.
-html = html.replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, body, z) => a + body
-  .replace(/base64,[A-Za-z0-9+\/=]+/g, b => b.replace(/\//g, '\\/'))
-  .replace(/:\/\//g, ':\\/\\/')
-  .replace(/image\/\*/g, 'image\\/\\x2a') + z);
-{
-  const vm = await import('node:vm');
-  const stripped = html.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  for (const m of stripped.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) {
-    try { new vm.Script(m[1]); } catch (e) { throw new Error('Скрипт сломается в Apps Script (вырезание комментариев): ' + e.message); }
-  }
+html = html.replace('<meta name="viewport" content="width=device-width,initial-scale=1">', [
+  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
+  '<link rel="manifest" href="manifest.webmanifest">',
+  '<link rel="icon" type="image/png" href="icons/favicon.png">',
+  '<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">',
+  '<meta name="apple-mobile-web-app-capable" content="yes">',
+  '<meta name="mobile-web-app-capable" content="yes">',
+  '<meta name="apple-mobile-web-app-title" content="Склад Phinist">',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
+  '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
+  '<meta name="theme-color" content="#161b21" media="(prefers-color-scheme: dark)">',
+  '<meta name="format-detection" content="telephone=no">'
+].join('\n'));
+html = html.replace('<title>Склад зоны ремонта</title>', '<title>Склад Phinist</title>');
+html = html.replace('</style>', read('web/app.css') + '\n</style>');
+for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  try { new vm.Script(m[1]); } catch (e) { throw new Error('Ошибка в скрипте страницы: ' + e.message); }
 }
-writeFileSync(root + 'gas/index.html', html);
-console.log('gas/index.html', Math.round(html.length / 1024), 'КБ');
+const ver = createHash('sha1').update(html).digest('hex').slice(0, 10);
+
+// 3. dist/
+const out = root + 'dist/';
+rmSync(out, {recursive: true, force: true});
+mkdirSync(out + 'assets', {recursive: true});
+writeFileSync(out + 'index.html', html);
+cpSync(root + 'prototype/assets/phinist-logo.png', out + 'assets/phinist-logo.png');
+cpSync(root + 'web/icons', out + 'icons', {recursive: true});
+cpSync(root + 'web/manifest.webmanifest', out + 'manifest.webmanifest');
+cpSync(root + 'web/privacy.html', out + 'privacy.html');
+writeFileSync(out + 'sw.js', read('web/sw.js').replace('__BUILD__', ver));
+writeFileSync(out + '.nojekyll', '');
+console.log('dist/ готов, версия', ver, '·', Math.round(html.length / 1024), 'КБ', cfg.clientId ? '' : '· ВНИМАНИЕ: clientId не задан');
