@@ -56,7 +56,7 @@ main{padding:22px max(2.4vw,16px) 64px;max-width:1360px;width:100%}
 #sheet svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #scrim{position:fixed;inset:0;background:#0007;z-index:7;display:none}#scrim.on{display:block}
 @media(max-width:1100px) and (min-width:761px){.app{grid-template-columns:72px minmax(0,1fr)}#side{padding:12px 8px}#side .sg,#side .nl span,#side .sfoot,#side .nl .c{display:none}.slogo{padding:4px;overflow:hidden;width:52px}.slogo img{height:24px;max-width:none}.nl{justify-content:center;padding:0}.nl.on::before{left:-8px}}
-@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}#side{display:none}.topbar{padding:8px 12px;gap:8px;flex-wrap:wrap}.topbar .mlogo{display:block}#ttl{display:none}.gsw{order:5;flex-basis:100%;max-width:none}.gsw kbd{display:none}#role{max-width:150px;margin-left:auto}main{padding:16px 12px calc(84px + env(safe-area-inset-bottom))}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}#side{display:none}.topbar{padding:8px 12px;gap:8px;flex-wrap:wrap}.topbar .mlogo{display:block}#ttl{display:none}.gsw{order:5;flex-basis:100%;max-width:none}.gsw kbd{display:none}#role{max-width:150px;margin-left:auto}#helpbtn{display:none}main{padding:16px 12px calc(84px + env(safe-area-inset-bottom))}
 #bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .bn{display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:56px;border:0;background:none;color:var(--mut);text-decoration:none;font-size:11px;font-weight:600;border-radius:10px;position:relative}
 .bn.on{color:var(--ink)}.bn.on svg{background:var(--brand);color:#111;border-radius:99px;padding:3px 14px;box-sizing:content-box}
@@ -146,6 +146,14 @@ summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}.stack tbody tr:hover td,.stack td{background:none!important;box-shadow:none!important}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}.stack tr.in{box-shadow:inset 4px 0 var(--ok)}.stack tr.out{box-shadow:inset 4px 0 var(--red)}}
 
 .sync{font-size:12px;color:var(--mut);white-space:nowrap}.sync[data-s=busy]{color:var(--amb)}.sync[data-s=err]{color:var(--red);font-weight:700}@media(max-width:760px){.sync{display:none}.sync[data-s=err]{display:inline}}
+.hhero{display:grid;gap:12px;margin-bottom:18px}.hhero input{width:100%;font-size:16px}.hjump a{font-weight:600;font-size:14px;text-decoration:none;padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--ink)}.hjump a:hover{border-color:var(--ink)}
+.hg{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 0 8px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.hcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:6px}.hcard p{margin:0;font-size:14px}.hcard ul{margin:0 0 6px;padding-left:18px;font-size:14px;color:var(--mut)}.hcard .row{margin-top:auto;gap:6px}
+.hh{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-size:16px}.hh svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;background:var(--brand);color:#111;border-radius:8px;padding:5px;box-sizing:content-box}.hh span{margin-left:auto;color:var(--mut)}.hh:hover b{text-decoration:underline}
+.hflow{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:4px 16px;margin-bottom:8px}.hflow summary{justify-content:space-between}.hflow ol{margin:4px 0 14px;padding-left:22px}.hflow li{margin:4px 0;max-width:80ch}.hflow p{margin:0 0 14px}.hflow .b{text-decoration:none}
+kbd.k{font:600 13px Inter,system-ui;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;background:var(--pan);margin-right:6px}
+h2[id^=h-]{scroll-margin-top:80px}
 @media print{#side,.topbar,#bnav{display:none}.app{display:block}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -154,6 +162,7 @@ summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align
 <header class="topbar"><span class="mlogo"><img src="assets/phinist-logo.png" alt="Phinist" width="193" height="50"></span><h1 id="ttl">Обзор</h1>
 <div class="gsw" role="search"><svg viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5"/></svg><input id="gs" type="search" autocomplete="off" placeholder="Артикул, OEM, EAN, госномер, VIN, наряд, заказ" aria-label="Глобальный поиск"><kbd>/</kbd><div id="gsr" role="listbox"></div></div>
 <select id="role" aria-label="Роль"></select>
+<a class="ib" id="helpbtn" href="#help" aria-label="Карта сайта и помощь" title="Помощь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01"/></svg></a>
 <button class="ib" id="bell" data-a="bell" aria-label="Что требует внимания"></button>
 </header>
 <main id="main"></main></div></div>
@@ -773,18 +782,109 @@ function vQ(){
   </ol></section></div>`;
 }
 
-const views={overview:['Обзор',vOverview],map:['Карта зоны',vMap],stock:['Остатки',vStock],warehouses:['Виртуальные склады',vWh],repairs:['Ремонты',vRepairs],tasks:['Задачи склада',vTasks],receiving:['Приёмка',vReceiving],mobile:['Приёмщик (моб.)',vMobile],orders:['Заказы поставщикам',vOrders],inbox:['Ответы поставщиков',vInbox],'supplier-form':['Форма поставщика',vForm],suppliers:['Поставщики',vSuppliers],catalog:['Каталог',vCatalog],inventory:['Инвентаризация',vInv],labels:['Этикетки',vLabels],log:['Журнал',vLog],questions:['Допущения и вопросы',vQ]};
+/* ---------- Карта сайта и помощь ---------- */
+const HELP_SEC={
+overview:['Сводка дня: дефицит, машины в простое, поставки, деньги в запасе и список «Что сделать сегодня» с кнопками прямо к делу.',['Руководитель','Мастер-приёмщик'],['Открыть срочное дело одной кнопкой','Увидеть дефицит и простой машин','Запас по категориям в деньгах']],
+repairs:['Заказ-наряды на ремонт своих и коммерческих машин. Здесь мастер указывает запчасти, а склад резервирует, собирает и выдаёт их под конкретную машину.',['Мастер-приёмщик','Руководитель'],['Создать наряд: свой парк или клиент, пост, механик','Добавить запчасть со склада или запрос подборщику по дефектовке','Выдать, вернуть, отметить установку или брак','Для клиента: наценка и согласование сметы']],
+tasks:['Трекер задач склада. Задачи создаются сами: сбор под наряд по маршруту ячеек и размещение после приёмки.',['Кладовщик','Приёмщик'],['Взять задачу в работу','Отметить «Собрано» и доставить к посту или в буфер','Разместить приход по ячейкам']],
+map:['Схема ремзоны: 8 постов (4 напротив 4), склад, буфер и мезонин. Видно, где какая машина и что лежит в зонах.',['Мастер-приёмщик','Кладовщик'],['Нажать на пост или зону, чтобы увидеть содержимое','Освободить пост','План перемещений для оптимизации хранения']],
+stock:['Остатки по позициям: на полке, в резерве, доступно, в пути, расход и на сколько дней хватит.',['Кладовщик','Закупщик','Мастер-приёмщик'],['Искать по названию и любому номеру','Фильтр «только дефицит»','Открыть карточку запчасти','Завести новую позицию']],
+warehouses:['Виртуальные склады: те же полки, разложенные по смыслу (основной, резерв под ремонты, зона выдачи, брак, в пути, комплекты).',['Руководитель','Кладовщик'],['Сколько и на какую сумму в каждом виртуальном складе']],
+receiving:['Приёмка поставок на компьютере: сверка с заказом, брак с фото и претензия, размещение по ячейкам.',['Приёмщик','Кладовщик'],['Выбрать ожидаемую поставку','Внести принятое и брак','Провести приёмку, создать претензию поставщику']],
+mobile:['Мобильный АРМ приёмщика для работы у ворот одной рукой: скан штрихкода, крупные кнопки, счётчики.',['Приёмщик'],['Выбрать поставку','Сканировать штрихкод или ввести номер','Привязать неизвестный штрихкод к позиции','Провести приёмку и отправить на размещение']],
+inventory:['Инвентаризация: слепой пересчёт по ячейкам или классам ABC, циклический график (A каждые 7 дней, B 30, C 90).',['Кладовщик','Руководитель'],['Создать пересчёт','Внести факт, увидеть расхождения','Провести с корректировкой остатков']],
+labels:['Очередь этикеток: свои там, где нет штрихкода производителя, под ремонт и на ячейки. Печать на термопринтер (ZPL).',['Кладовщик','Приёмщик'],['Добавить в очередь','Распечатать или скопировать ZPL','Отметить напечатанные']],
+log:['Журнал всех движений: приход зелёным, выдача красным. Фильтры по типу, периоду, позиции и основанию, выбор колонок, выгрузка.',['Руководитель','Кладовщик','Закупщик'],['Отфильтровать движения','Настроить колонки','Скопировать CSV или таблицу для Excel']],
+orders:['Заказы поставщикам. Автозаказ сам готовит черновики по расходу, закупщик согласует и отправляет.',['Закупщик','Руководитель'],['Сформировать автозаказ','Поправить количество, отправить письмо','Внести подтверждение, отменить, скопировать заказ','Настроить страховой запас и покрытие']],
+inbox:['Ответы поставщиков из Google Формы и таблицы: котировка, подтверждение, отгрузка, счёт. Данные, а не PDF.',['Закупщик'],['Проверить и применить ответ','Синхронизировать таблицу формы','Загрузить CSV для больших заказов']],
+suppliers:['Справочник поставщиков: срок, своевременность, условия, контакты, история заказов и ответов.',['Закупщик','Руководитель'],['Открыть карточку и историю поставщика']],
+'supplier-form':['Так выглядит форма для поставщика: он выбирает заказ и тип ответа и вносит строки. Ответ попадает в «Ответы поставщиков».',['Закупщик','Поставщик'],['Посмотреть, что видит поставщик','Отправить тестовый ответ']],
+catalog:['Каталог запчастей и машин. Карточка запчасти: идентификация (OEM, замены, аналоги, EAN, артикулы поставщиков), совместимость, характеристики, закупка, хранение и этикетка.',['Мастер-приёмщик','Закупщик','Кладовщик'],['Найти запчасть по любому номеру','Проверить, подходит ли к машине по госномеру или VIN','Справочник 500 машин парка и моделей','Комплекты ТО и ремкомплекты']],
+questions:['Допущения прототипа и вопросы к руководству, на которые нужен ответ.',['Руководитель'],['Прочитать допущения','Ответить на открытые вопросы']],
+backup:['Резервные копии (в версии на Google): журнал копий, ручная копия, скачивание JSON, восстановление.',['Руководитель'],['Сделать копию сейчас','Скачать JSON','Восстановить из копии']],
+help:['Эта страница: структура системы, инструкции, статусы и ответы на вопросы.',['Все'],['Найти инструкцию поиском']]};
+const HELP_FLOW=[
+['Ремонт: от наряда до установки',['repairs','tasks','map'],[
+ 'Мастер-приёмщик открывает «Ремонты» и нажимает «Новый заказ-наряд»: госномер, тип (свой парк или клиент), причина, пост.',
+ 'Добавляет запчасти: со склада (сначала подходящие к модели) или запрос подборщику, если детали нет в каталоге.',
+ 'Система резервирует детали и создаёт задачу «Сбор под наряд» с маршрутом по ячейкам.',
+ 'Кладовщик в «Задачах склада» берёт задачу, собирает и отмечает «Собрано». Если пост готов, несёт к посту, если нет, в буфер БУФ.',
+ 'Мастер нажимает «Выдать»: деталь списывается на машину. Потом «Установлено» или «Брак».',
+ 'Для коммерческого ремонта: смета с наценкой и отметка «согласована» до выдачи.']],
+['Заказ под конкретный ремонт (без хранения)',['repairs','orders','receiving'],[
+ 'В наряде запрос подборщику: описание по дефектовке, подборщик находит номер по VIN.',
+ 'Деталь уходит в заказ поставщику с пометкой наряда.',
+ 'При приёмке деталь не идёт на полку, а сразу в зону выдачи ВЫД под этот наряд, и мастер получает уведомление.',
+ 'Выдача механику в один клик из наряда.']],
+['Приёмка поставки',['mobile','receiving','labels','tasks'],[
+ 'Приёмщик на телефоне открывает «Приёмщик (моб.)» и выбирает поставку.',
+ 'Сканирует штрихкоды; незнакомый штрихкод можно привязать к позиции.',
+ 'Брак отмечается отдельно, можно приложить фото, система предложит претензию.',
+ 'После проведения создаётся задача на размещение и этикетки для позиций без штрихкода.']],
+['Автозаказ поставщикам',['orders','inbox','suppliers'],[
+ 'Система считает расход за 13 недель и точку заказа: расход × (срок поставщика + страховка).',
+ 'Если доступно меньше точки заказа, готовит черновик до уровня покрытия с учётом кратности упаковки.',
+ 'Закупщик проверяет черновик и отправляет письмо со ссылкой на форму.',
+ 'Поставщик отвечает через Google Форму (или CSV), ответ появляется в «Ответах поставщиков», закупщик применяет.',
+ 'Оплата только после приёмки: сверка заказ, приёмка, счёт.']],
+['Инвентаризация',['inventory','log'],[
+ 'Создайте пересчёт: по классу ABC, зоне или по графику «к пересчёту».',
+ 'Слепой режим скрывает учётный остаток от кладовщика.',
+ 'Внесите факт по каждой строке, проверьте расхождения.',
+ 'Проведите: остатки исправятся, движения попадут в журнал.']],
+['Комплекты ТО',['catalog','repairs'],[
+ 'В каталоге на вкладке комплектов видно состав ТО и ремкомплектов по моделям.',
+ 'Комплекты можно собрать заранее в свободное время.',
+ 'В наряде комплект добавляется и выдаётся одной кнопкой.']],
+['Этикетки',['labels','catalog'],[
+ 'Если у детали есть штрихкод производителя, своя этикетка не нужна.',
+ 'Для позиций без штрихкода, деталей под ремонт и ячеек этикетки встают в очередь сами.',
+ 'Печать: термопринтер 58×40 мм через ZPL или обычный принтер.']],
+['Данные и резервные копии (версия на Google)',['backup'],[
+ 'Все справочники и операции хранятся в Google Таблице, по листу на раздел. Таблицу можно править вручную.',
+ 'Вход через Google-аккаунт; доступ даёт руководитель на листе «Пользователи».',
+ 'Копия xlsx + JSON делается каждый день в 03:00, проверка каждый час, письмо при сбое, хранение 30 дней.',
+ 'Восстановление в разделе «Резервные копии»; перед ним система делает свежую копию.']]];
+const HELP_FAQ=[
+['Как найти запчасть, если знаю только номер с коробки?','Нажмите / или поле поиска вверху и введите любой номер: наш артикул, OEM, старый OEM, аналог, EAN или артикул поставщика.'],
+['Почему мне видны не все разделы?','Меню собрано под вашу роль. Все разделы есть в «Ещё» на телефоне или по галочке «Все разделы» внизу меню.'],
+['Ошибся, как отменить?','После любого действия внизу появляется сообщение с кнопкой «Отменить».'],
+['Пост не готов принять детали, куда их нести?','В буфер БУФ у постов. Задача покажет «Собрано и в буфере», доставку к посту отметите позже.'],
+['Как проверить, подходит ли деталь к машине?','Карточка запчасти, вкладка «Совместимость», поле проверки по госномеру или VIN.'],
+['Где выгрузить движения в Excel?','«Журнал», кнопка выгрузки: скопируйте таблицу и вставьте в Excel или Google Таблицу.'],
+['Где хранятся данные?','В прототипе в этом браузере. В рабочей версии в Google Таблице, с ежедневной резервной копией.']];
+const HELP_ST=[['b r','Дефицит, ждёт подбора, брак, просрочено'],['b a','Ждёт запчасти или подтверждения, коммерческий ремонт'],['b s','В работе, подтверждён, в зоне выдачи'],['b','Готово, норма, черновик']];
+function helpMatch(...a){const q=(ui.hq||'').trim().toLowerCase();return !q||a.flat(3).join(' ').toLowerCase().includes(q)}
+function helpBody(){const vis=Object.keys(views);
+  const secs=GROUPS.map(([g,ks])=>{const cards=ks.filter(k=>views[k]&&HELP_SEC[k]&&helpMatch(views[k][0],HELP_SEC[k])).map(k=>{const [d,r,a]=HELP_SEC[k];return `<section class="hcard"><a href="#${k}" class="hh">${ico(VI[k])}<b>${esc(views[k][0])}</b><span aria-hidden="true">→</span></a><p>${esc(d)}</p><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="row">${r.map(x=>`<span class="b">${esc(x)}</span>`).join('')}</div></section>`}).join('');return cards?`<h3 class="hg">${g}</h3><div class="hgrid">${cards}</div>`:''}).join('');
+  const flows=HELP_FLOW.filter(f=>helpMatch(f)).map(([t,links,steps],i)=>`<details class="hflow" ${ui.hq?'open':''}><summary><b>${esc(t)}</b><span class="row">${links.filter(k=>views[k]).map(k=>`<a class="b s" href="#${k}">${esc(SHORT[k]||views[k][0])}</a>`).join('')}</span></summary><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`).join('');
+  const roles=Object.entries(ROLES).filter(([r,o])=>helpMatch(r)).map(([r,o])=>`<tr><td><b>${esc(r)}</b></td><td>${(o.all?vis:o.v.filter(k=>views[k])).map(k=>`<a href="#${k}">${esc(views[k][0])}</a>`).join(', ')}</td><td class="mut">${o.bar.map(k=>SHORT[k]).join(', ')}</td></tr>`).join('');
+  const faq=HELP_FAQ.filter(f=>helpMatch(f)).map(([q,a])=>`<details class="hflow"><summary><b>${esc(q)}</b></summary><p>${esc(a)}</p></details>`).join('');
+  const none=!secs&&!flows&&!roles&&!faq;
+  return none?'<p class="mut">Ничего не найдено. Попробуйте другое слово.</p>':`
+  ${secs?`<h2 id="h-map">Структура системы</h2>${secs}`:''}
+  ${flows?`<h2 id="h-flow" style="margin-top:28px">Инструкции по процессам</h2>${flows}`:''}
+  ${roles?`<h2 id="h-roles" style="margin-top:28px">Роли и доступ</h2><div class="scroll"><table class="stack"><thead><tr><th>Роль</th><th>Разделы в меню</th><th>Нижняя панель телефона</th></tr></thead><tbody>${roles}</tbody></table></div>`:''}
+  ${ui.hq?'':`<h2 id="h-st" style="margin-top:28px">Статусы и цвета</h2><ul class="att">${HELP_ST.map(([c,t])=>`<li><span><span class="${c}">${c==='b r'?'Красный':c==='b a'?'Янтарный':c==='b s'?'Синий':'Серый'}</span> ${esc(t)}</span></li>`).join('')}<li><span><span class="b" style="background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)">Зелёный</span> приход в журнале; красная полоса слева: выдача</span></li></ul>
+  <h2 id="h-keys" style="margin-top:28px">Горячие клавиши и жесты</h2><ul class="att"><li><span><kbd class="k">/</kbd> глобальный поиск</span></li><li><span><kbd class="k">Esc</kbd> закрыть поиск, окно или меню</span></li><li><span><kbd class="k">Enter</kbd> в поле скана: принять штрихкод</span></li><li><span>Телефон: нижняя панель, «Ещё» открывает все разделы</span></li></ul>`}
+  ${faq?`<h2 id="h-faq" style="margin-top:28px">Вопросы и ответы</h2>${faq}`:''}`}
+function vHelp(){return `<div class="top"><h2>Карта сайта и помощь</h2><span class="mut">${Object.keys(views).length} разделов · ${HELP_FLOW.length} инструкций</span></div>
+  <div class="hhero pan"><input id="hq" type="search" placeholder="Поиск по справке: например, приёмка, брак, VIN, бэкап" value="${esc(ui.hq||'')}" aria-label="Поиск по справке"><nav class="row hjump"><a href="#help" data-a="hjump" data-v="h-map">Структура</a><a href="#help" data-a="hjump" data-v="h-flow">Инструкции</a><a href="#help" data-a="hjump" data-v="h-roles">Роли</a><a href="#help" data-a="hjump" data-v="h-st">Статусы</a><a href="#help" data-a="hjump" data-v="h-keys">Клавиши</a><a href="#help" data-a="hjump" data-v="h-faq">Вопросы</a></nav></div>
+  <div id="helpbody">${helpBody()}</div>`}
+document.addEventListener('input',e=>{if(e.target.id==='hq'){ui.hq=e.target.value;$('#helpbody').innerHTML=helpBody()}});
+
+const views={overview:['Обзор',vOverview],map:['Карта зоны',vMap],stock:['Остатки',vStock],warehouses:['Виртуальные склады',vWh],repairs:['Ремонты',vRepairs],tasks:['Задачи склада',vTasks],receiving:['Приёмка',vReceiving],mobile:['Приёмщик (моб.)',vMobile],orders:['Заказы поставщикам',vOrders],inbox:['Ответы поставщиков',vInbox],'supplier-form':['Форма поставщика',vForm],suppliers:['Поставщики',vSuppliers],catalog:['Каталог',vCatalog],inventory:['Инвентаризация',vInv],labels:['Этикетки',vLabels],log:['Журнал',vLog],questions:['Допущения и вопросы',vQ],help:['Карта сайта и помощь',vHelp]};
 function route(){const h=location.hash.slice(1);return views[h]?h:'overview'}
-const IC={home:'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',box:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5',wrench:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',check:'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',truck:'M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',phone:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',cart:'M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',inbox:'M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l1 3h6l1-3h5',form:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6',users:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6',book:'M4 4a2 2 0 0 1 2-2h14v18H6a2 2 0 0 0-2 2zM4 20V4M8 6h8',clip:'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 12l2 2 4-4',tag:'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4'};
+const IC={home:'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',box:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5',wrench:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',check:'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',truck:'M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',phone:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',cart:'M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',inbox:'M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l1 3h6l1-3h5',form:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6',users:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6',book:'M4 4a2 2 0 0 1 2-2h14v18H6a2 2 0 0 0-2 2zM4 20V4M8 6h8',clip:'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M8 12l2 2 4-4',tag:'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',sitemap:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4'};
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
-const VI={overview:'home',map:'map',stock:'box',warehouses:'layers',repairs:'wrench',tasks:'check',receiving:'truck',mobile:'phone',orders:'cart',inbox:'inbox','supplier-form':'form',suppliers:'users',catalog:'book',inventory:'clip',labels:'tag',log:'list',questions:'help',backup:'clip'};
-const SHORT={overview:'Обзор',map:'Карта',stock:'Остатки',warehouses:'Склады',repairs:'Ремонты',tasks:'Задачи',receiving:'Приёмка',mobile:'Приёмка',orders:'Заказы',inbox:'Ответы','supplier-form':'Форма',suppliers:'Поставщики',catalog:'Каталог',inventory:'Инвент.',labels:'Этикетки',log:'Журнал',questions:'Вопросы',backup:'Бэкап'};
-const GROUPS=[['Работа',['overview','repairs','tasks','map']],['Склад',['stock','warehouses','receiving','mobile','inventory','labels','log']],['Закупки',['orders','inbox','suppliers','supplier-form']],['Справочники',['catalog','questions','backup']]];
+const VI={overview:'home',map:'map',stock:'box',warehouses:'layers',repairs:'wrench',tasks:'check',receiving:'truck',mobile:'phone',orders:'cart',inbox:'inbox','supplier-form':'form',suppliers:'users',catalog:'book',inventory:'clip',labels:'tag',log:'list',questions:'help',backup:'clip',help:'sitemap'};
+const SHORT={overview:'Обзор',map:'Карта',stock:'Остатки',warehouses:'Склады',repairs:'Ремонты',tasks:'Задачи',receiving:'Приёмка',mobile:'Приёмка',orders:'Заказы',inbox:'Ответы','supplier-form':'Форма',suppliers:'Поставщики',catalog:'Каталог',inventory:'Инвент.',labels:'Этикетки',log:'Журнал',questions:'Вопросы',backup:'Бэкап',help:'Помощь'};
+const GROUPS=[['Работа',['overview','repairs','tasks','map']],['Склад',['stock','warehouses','receiving','mobile','inventory','labels','log']],['Закупки',['orders','inbox','suppliers','supplier-form']],['Справочники',['help','catalog','questions','backup']]];
 const ROLES={'Руководитель':{all:1,bar:['overview','repairs','tasks','orders']},'Мастер-приёмщик':{v:['overview','repairs','map','catalog','stock','log'],bar:['repairs','map','catalog','stock']},'Кладовщик':{v:['tasks','stock','map','inventory','labels','log','warehouses','receiving'],bar:['tasks','stock','inventory','labels']},'Приёмщик':{v:['mobile','receiving','labels','tasks','stock'],bar:['mobile','receiving','labels','tasks']},'Закупщик':{v:['orders','inbox','suppliers','stock','catalog','supplier-form','log'],bar:['orders','inbox','suppliers','stock']}};
 let ROLE=(window.__WMS_USER&&window.__WMS_USER.role)||localStorage.getItem('phinist-wms-role')||'Руководитель';if(!ROLES[ROLE])ROLE='Руководитель';
 let showAll=!window.__WMS_GAS&&localStorage.getItem('phinist-wms-all')==='1';
 function counts(){const c={};try{c.tasks=(st.tasks||[]).filter(t=>t.status!=='Выполнена').length;c.inbox=st.responses.filter(r=>r.st==='new').length;c.receiving=st.pos.filter(o=>['Отправлен','Подтверждён','Частично'].includes(o.status)).length;c.mobile=c.receiving;c.repairs=openRepairs().length;c.stock=st.parts.filter(p=>!p.special&&avail(p)<rop(p)).length;c.orders=st.pos.filter(o=>o.status==='Черновик').length;c.labels=(st.labels||[]).filter(l=>!l.done).length;c.inventory=(st.counts||[]).filter(x=>x.status==='В работе').length}catch(e){}return c}
-function visible(){const R=ROLES[ROLE];return R.all||showAll?Object.keys(views):R.v.filter(k=>views[k])}
+function visible(){const R=ROLES[ROLE];return R.all||showAll?Object.keys(views):[...R.v,'help'].filter(k=>views[k])}
 function navLink(k,r,c,cls){const n=c[k];const hot=['tasks','inbox','stock','orders','labels'].includes(k);return `<a href="#${k}" class="${cls} ${k===r?'on':''}" ${k===r?'aria-current="page"':''}>${ico(VI[k])}<span>${cls==='bn'?SHORT[k]:views[k][0]}</span>${n?`<b class="c ${hot||cls==='bn'?'':'g'}">${n}</b>`:''}</a>`}
 function shell(r){const c=counts(),vis=visible();
   $('#side').innerHTML=`<a href="#overview" class="slogo" aria-label="Phinist, на главную"><img src="assets/phinist-logo.png" alt="Phinist car rent" width="193" height="50"></a>`+GROUPS.map(([g,ks])=>{const l=ks.filter(k=>views[k]&&vis.includes(k));return l.length?`<div class="sg">${g}</div>`+l.map(k=>navLink(k,r,c,'nl')).join(''):''}).join('')+`<div class="sfoot">${ROLES[ROLE].all?'':`<label class="chk" style="font-size:13px;min-height:32px"><input type="checkbox" id="allsec" ${showAll?'checked':''}> Все разделы</label>`}${window.__WMS_USER?`<div><b>${esc(window.__WMS_USER.name||window.__WMS_USER.email)}</b><br>${esc(window.__WMS_USER.email)}<br>Данные: Google Таблица</div>`:'<div>Прототип на демо-данных. Изменения хранятся только в этом браузере.</div><button class="sm" data-a="reset">Сбросить демо-данные</button>'}</div>`;
@@ -812,6 +912,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.gsw'))$('#gsr').cla
 
 /* ---------- Действия ---------- */
 const A={};Object.assign(A,LA);
+A.hjump=id=>{const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})};
 A.undo=()=>{const s=undo.pop();if(s){st=JSON.parse(s);save();render();toast('Действие отменено')}};
 A.close=()=>closeDlg();
 A.goRcv=v=>{ui.rcv=v;go('receiving')};
