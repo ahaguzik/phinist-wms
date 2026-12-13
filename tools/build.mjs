@@ -10,5 +10,8 @@ const mark = '<script>\nwindow.__wmsBoot=function(){';
 if (!html.includes(mark)) throw new Error('Не найден основной скрипт прототипа');
 html = html.replace(mark, `<script>\n${adapter}\n</script>\n${mark}`);
 html = html.replace(/<meta name="claude:search"[^>]*>\n?/, '');
+// Apps Script (HtmlService) вырезает и подменяет теги <title> по всей странице, даже внутри скриптов,
+// и ломает JS (ошибка «__wmsBoot is not a function»). Внутри <script> прячем такие теги за \x74.
+html = html.replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, body, z) => a + body.replace(/<(\/?)title/gi, (t, sl) => '<' + (sl ? '\\/' : '') + '\\x74itle') + z);
 writeFileSync(root + 'gas/index.html', html);
 console.log('gas/index.html', Math.round(html.length / 1024), 'КБ');
