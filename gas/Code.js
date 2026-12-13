@@ -267,6 +267,13 @@ function api_save(patch) {
 
 function api_rev() { return rev_(); }
 
+/** Временная диагностика: сохраняет то, что реально получил браузер, в файл на Drive владельца. */
+function api_debugDump(text, errs) {
+  requireAdmin_();
+  DriveApp.createFile('phinist-debug-' + fmtDate_(new Date()).replace(/[: ]/g, '-') + '.txt', 'ERRS: ' + errs + '\n' + text, MimeType.PLAIN_TEXT);
+  return true;
+}
+
 /* ---------------- Настройки: пользователи и бэкап ---------------- */
 function api_users() {
   requireAdmin_();
