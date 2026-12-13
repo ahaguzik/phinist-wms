@@ -1,7 +1,9 @@
 /**
  * Phinist WMS — серверная часть (Google Apps Script).
  * Данные: Google Таблица (один лист на справочник/журнал).
- * Вход: Google-аккаунт (веб-приложение «от имени пользователя») + белый список на листе «Пользователи».
+ * Интерфейс: отдельный сайт (PWA, GitHub Pages), сюда ходит за данными через doPost (JSON API).
+ * Вход: Google ID token (Gmail) -> проверка у Google -> своя подписанная сессия на 30 дней + белый список на листе «Пользователи».
+ * Веб-приложение выполняется от имени владельца, поэтому сотрудникам не нужен доступ к самой таблице.
  * Бэкап: ежедневно xlsx + JSON в папку Drive, контроль каждый час, письмо владельцу при сбое.
  */
 const APP = {
@@ -41,12 +43,80 @@ const TZ = 'Asia/Nicosia';
 const EMPTY_STR = {oem:1, analogs:1, eta:1, doc:1, comment:1, who:1, contact:1, terms:1, email:1, reason:1};
 
 /* ---------------- Веб-приложение ---------------- */
+/** Старый адрес /exec: интерфейс переехал на отдельный сайт, показываем ссылку. */
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Склад зоны ремонта · Phinist')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  const url = WEB_CONFIG.appUrl;
+  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<div style="font:16px system-ui,sans-serif;max-width:480px;margin:60px auto;padding:0 20px">'
+    + '<h2>Склад Phinist переехал</h2><p>Теперь приложение открывается по новому адресу. Его можно добавить на экран «Домой» iPhone и iPad или в Dock на Mac.</p>'
+    + '<p><a href="' + url + '" target="_top" style="display:inline-block;background:#F2C500;color:#111;padding:12px 20px;border-radius:10px;font-weight:700;text-decoration:none">Открыть склад</a></p>'
+    + '<p style="color:#667">' + url + '</p></div>').setTitle('Склад Phinist переехал');
 }
+
+/* ---------------- JSON API для сайта ---------------- */
+let REQ_EMAIL = null;
+const API = {api_bootstrap, api_load, api_init, api_save, api_rev, api_users, api_saveUsers, api_backupCfg, api_saveBackupCfg, api_backupNow, api_backups, api_exportJson, api_restore};
+const SESSION_DAYS = 30;
+
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    if (req.fn === 'auth') out = {ok: true, result: auth_(String(req.args[0] || ''))};
+    else {
+      const fn = API[req.fn];
+      if (!fn) throw new Error('Неизвестная операция: ' + req.fn);
+      const s = readSession_(req.session);
+      if (!s) out = {ok: false, auth: true, error: 'Сессия истекла, нужно войти заново.'};
+      else {
+        REQ_EMAIL = s.e;
+        out = {ok: true, result: fn.apply(null, req.args || [])};
+        if (s.exp - Date.now() < (SESSION_DAYS - 1) * 864e5) out.session = makeSession_(s.e);   // продлеваем раз в сутки
+      }
+    }
+  } catch (err) {
+    const msg = String(err && err.message || err);
+    out = {ok: false, error: msg};
+    if (/Доступ запрещён/.test(msg)) out.auth = false;
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Проверка Google ID token у Google и выдача своей сессии. */
+function auth_(idToken) {
+  if (!WEB_CONFIG.clientId) throw new Error('Вход не настроен: нет Google Client ID.');
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), {muteHttpExceptions: true});
+  if (r.getResponseCode() !== 200) throw new Error('Google не подтвердил вход, попробуйте ещё раз.');
+  const t = JSON.parse(r.getContentText());
+  if (t.aud !== WEB_CONFIG.clientId) throw new Error('Вход выполнен не для этого приложения.');
+  if (!/^(https:\/\/)?accounts\.google\.com$/.test(t.iss)) throw new Error('Неверный издатель токена.');
+  if (String(t.email_verified) !== 'true') throw new Error('Email в Google-аккаунте не подтверждён.');
+  if (Number(t.iat) * 1000 < Date.now() - 15 * 60000) throw new Error('Вход устарел, попробуйте ещё раз.');
+  REQ_EMAIL = String(t.email).toLowerCase();
+  const user = currentUser_();
+  return {session: makeSession_(user.email), user: user};
+}
+function secret_() {
+  const p = PropertiesService.getScriptProperties();
+  let s = p.getProperty('SESSION_SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SESSION_SECRET', s); }
+  return s;
+}
+function sign_(v) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(v, secret_())).replace(/=+$/, ''); }
+function makeSession_(email) {
+  const v = Utilities.base64EncodeWebSafe(JSON.stringify({e: email, exp: Date.now() + SESSION_DAYS * 864e5}), Utilities.Charset.UTF_8).replace(/=+$/, '');
+  return v + '.' + sign_(v);
+}
+function readSession_(tok) {
+  const m = String(tok || '').split('.');
+  if (m.length !== 2 || sign_(m[0]) !== m[1]) return null;
+  try {
+    const s = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(m[0] + '==='.slice((m[0].length + 3) % 4))).getDataAsString('UTF-8'));
+    return s.exp > Date.now() ? s : null;
+  } catch (e) { return null; }
+}
+/** Выйти на всех устройствах: запустить из редактора, все сессии станут недействительны. */
+function logoutEverywhere() { PropertiesService.getScriptProperties().deleteProperty('SESSION_SECRET'); }
 
 /* ---------------- Первичная настройка (запустить один раз из редактора) ---------------- */
 function setup() {
@@ -103,7 +173,7 @@ function ss_() {
 
 /* ---------------- Авторизация ---------------- */
 function currentUser_() {
-  const email = (Session.getActiveUser().getEmail() || '').toLowerCase();
+  const email = (REQ_EMAIL || Session.getActiveUser().getEmail() || '').toLowerCase();
   if (!email) throw new Error('Не удалось определить Google-аккаунт. Войдите в Google и откройте приложение снова.');
   const rows = ss_().getSheetByName(USERS_SHEET).getDataRange().getValues().slice(1);
   const r = rows.find(x => String(x[0]).trim().toLowerCase() === email && x[3] !== false && String(x[3]).toUpperCase() !== 'FALSE');
@@ -223,7 +293,7 @@ function moveKey_(r) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8)).slice(0, 16);
 }
 
-/* ---------------- API для клиента (google.script.run) ---------------- */
+/* ---------------- API для клиента (через doPost) ---------------- */
 function api_bootstrap() {
   const user = currentUser_();
   const ss = ss_();
