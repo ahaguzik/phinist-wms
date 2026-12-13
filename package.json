@@ -1,0 +1,11 @@
+{
+  "name": "phinist-wms",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "push": "node tools/build.mjs && clasp push -f",
+    "deploy": "node tools/build.mjs && clasp push -f && clasp deploy -d \"$(git log -1 --pretty=%s)\""
+  },
+  "devDependencies": { "@google/clasp": "^2.4.2" }
+}

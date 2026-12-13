@@ -1,0 +1,347 @@
+/**
+ * Phinist WMS — серверная часть (Google Apps Script).
+ * Данные: Google Таблица (один лист на справочник/журнал).
+ * Вход: Google-аккаунт (веб-приложение «от имени пользователя») + белый список на листе «Пользователи».
+ * Бэкап: ежедневно xlsx + JSON в папку Drive, контроль каждый час, письмо владельцу при сбое.
+ */
+const APP = {
+  name: 'Phinist WMS',
+  ssName: 'Phinist WMS — данные склада',
+  folderName: 'Phinist WMS — резервные копии',
+  keepDays: 30,          // сколько дней хранить копии
+  maxAgeHours: 26,       // после скольких часов без копии считаем бэкап просроченным
+  backupHour: 3,         // ежедневный бэкап в 03:00 по Никосии
+  roles: ['Руководитель', 'Мастер-приёмщик', 'Кладовщик', 'Приёмщик', 'Закупщик'],
+  admin: 'Руководитель'
+};
+
+/* Таблицы: ключ состояния -> [лист, ключевое поле, подписи колонок] */
+const TABLES = {
+  parts:    ['Запчасти', 'id', {id:'ID', sku:'Наш артикул', name:'Наименование', cat:'Категория', fits:'Применимость', cell:'Ячейка', qty:'Остаток', min:'Мин.', max:'Макс.', cost:'Цена закупки', sup:'Осн. поставщик', unit:'Ед.', oem:'OEM', analogs:'Аналоги', pack:'Кратность', hist:'Расход по неделям', lastCount:'Посл. пересчёт', ids:'Идентификаторы', label:'Этикетка', comp:'Совместимость', attrs:'Характеристики', offers:'Предложения поставщиков', special:'Под заказ'}],
+  sups:     ['Поставщики', 'id', {id:'ID', name:'Название', lead:'Срок, дн.', onTime:'Вовремя, %', terms:'Условия', email:'Email', contact:'Контакт'}],
+  models:   ['Модели', 'id', {id:'ID', brand:'Марка', model:'Модель', years:'Годы', engine:'Двигатель', n:'Машин в парке', vin:'Префикс VIN'}],
+  cars:     ['Машины', 'plate', {plate:'Госномер', m:'Модель', year:'Год', km:'Пробег', vin:'VIN', st:'Статус'}],
+  kits:     ['Комплекты', 'id', {id:'ID', name:'Название', type:'Тип', km:'Пробег ТО', models:'Модели', items:'Состав', ready:'Собрано'}],
+  posts:    ['Посты', 'n', {n:'Пост', type:'Тип'}],
+  staff:    ['Сотрудники', 'name', {name:'Имя'}],
+  repairs:  ['Ремонты', 'id', {id:'Наряд', plate:'Госномер', model:'Модель', km:'Пробег', reason:'Причина', mech:'Механик', status:'Статус', opened:'Открыт', lines:'Запчасти', kind:'Тип', post:'Пост', waitSince:'Ждёт с', client:'Клиент', phone:'Телефон', markup:'Наценка, %', approved:'Смета согласована'}],
+  pos:      ['Заказы поставщикам', 'id', {id:'Заказ', sup:'Поставщик', status:'Статус', created:'Создан', sent:'Отправлен', confirmed:'Подтверждён', eta:'Ожидается', lines:'Строки', claims:'Претензии'}],
+  moves:    ['Журнал движений', '_k', {_k:'Ключ', ts:'Время', type:'Операция', p:'Запчасть', q:'Кол-во', ref:'Основание'}],
+  responses:['Ответы поставщиков', 'id', {id:'ID', ts:'Время', type:'Тип', po:'Заказ', sup:'Поставщик', eta:'Срок', doc:'Документ', lines:'Строки', comment:'Комментарий', st:'Статус'}],
+  remote:   ['Форма поставщиков (входящие)', 'id', {id:'ID', ts:'Время', type:'Тип', po:'Заказ', sup:'Поставщик', eta:'Срок', doc:'Документ', lines:'Строки', comment:'Комментарий', st:'Статус'}],
+  tasks:    ['Задачи склада', 'id', {id:'ID', type:'Тип', rep:'Наряд', ref:'Основание', status:'Статус', created:'Создана', who:'Исполнитель', lines:'Строки', put:'Размещение'}],
+  counts:   ['Инвентаризации', 'id', {id:'ID', date:'Дата', scope:'Охват', status:'Статус', blind:'Слепая', lines:'Строки'}],
+  labels:   ['Этикетки', 'id', {id:'ID', kind:'Вид', p:'Запчасть', q:'Кол-во', rep:'Наряд', cell:'Ячейка', why:'Причина', done:'Напечатана'}]
+};
+const META_SHEET = 'Настройки';
+const USERS_SHEET = 'Пользователи';
+const BACKUP_SHEET = 'Бэкапы';
+const TEXT_KEYS = {id:1, sku:1, oem:1, plate:1, vin:1, phone:1, doc:1, contact:1, name:1, cell:1, _k:1, p:1, sup:1, po:1, rep:1, ref:1, m:1};
+const TZ = 'Asia/Nicosia';
+const EMPTY_STR = {oem:1, analogs:1, eta:1, doc:1, comment:1, who:1, contact:1, terms:1, email:1, reason:1};
+
+/* ---------------- Веб-приложение ---------------- */
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('Склад зоны ремонта · Phinist')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+/* ---------------- Первичная настройка (запустить один раз из редактора) ---------------- */
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  const me = Session.getActiveUser().getEmail();
+  let ss;
+  const id = props.getProperty('SPREADSHEET_ID');
+  if (id) ss = SpreadsheetApp.openById(id);
+  else { ss = SpreadsheetApp.create(APP.ssName); props.setProperty('SPREADSHEET_ID', ss.getId()); }
+  ss.setSpreadsheetTimeZone(TZ);
+  Object.keys(TABLES).forEach(k => ensureSheet_(ss, TABLES[k][0], Object.values(TABLES[k][2])
+    .map((t, i) => t + ' (' + Object.keys(TABLES[k][2])[i] + ')')));
+  ensureSheet_(ss, META_SHEET, ['Параметр (key)', 'Значение (value)']);
+  const us = ensureSheet_(ss, USERS_SHEET, ['Email', 'Имя', 'Роль', 'Активен']);
+  if (us.getLastRow() < 2 && me) us.appendRow([me, 'Владелец', APP.admin, true]);
+  const roleRule = SpreadsheetApp.newDataValidation().requireValueInList(APP.roles, true).build();
+  us.getRange('C2:C500').setDataValidation(roleRule);
+  us.getRange('D2:D500').insertCheckboxes();
+  ensureSheet_(ss, BACKUP_SHEET, ['Время', 'Статус', 'Причина', 'Кто', 'XLSX', 'JSON', 'Размер, КБ', 'Ошибка']);
+  const first = ss.getSheetByName('Sheet1') || ss.getSheetByName('Лист1');
+  if (first && ss.getSheets().length > 1) ss.deleteSheet(first);
+  if (!props.getProperty('OWNER_EMAIL') && me) props.setProperty('OWNER_EMAIL', me);
+  backupFolder_();
+  installTriggers();
+  Logger.log('Готово. Таблица: ' + ss.getUrl());
+  return ss.getUrl();
+}
+
+/** Обязательный бэкап: ежедневно в 03:00 и проверка каждый час. */
+function installTriggers() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => ['scheduledBackup', 'backupWatchdog'].includes(t.getHandlerFunction()))
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('scheduledBackup').timeBased().everyDays(1).atHour(APP.backupHour).inTimezone(TZ).create();
+  ScriptApp.newTrigger('backupWatchdog').timeBased().everyHours(1).create();
+  PropertiesService.getScriptProperties().setProperty('TRIGGERS_AT', new Date().toISOString());
+}
+
+function ensureSheet_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#F2C500');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ss_() {
+  const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) throw new Error('Система не настроена: администратору нужно запустить функцию setup() в редакторе Apps Script.');
+  return SpreadsheetApp.openById(id);
+}
+
+/* ---------------- Авторизация ---------------- */
+function currentUser_() {
+  const email = (Session.getActiveUser().getEmail() || '').toLowerCase();
+  if (!email) throw new Error('Не удалось определить Google-аккаунт. Войдите в Google и откройте приложение снова.');
+  const rows = ss_().getSheetByName(USERS_SHEET).getDataRange().getValues().slice(1);
+  const r = rows.find(x => String(x[0]).trim().toLowerCase() === email && x[3] !== false && String(x[3]).toUpperCase() !== 'FALSE');
+  if (!r) throw new Error('Доступ запрещён для ' + email + '. Попросите руководителя добавить вас на лист «Пользователи».');
+  const role = APP.roles.includes(r[2]) ? r[2] : 'Кладовщик';
+  return {email: email, name: String(r[1] || ''), role: role, admin: role === APP.admin};
+}
+function requireAdmin_() { const u = currentUser_(); if (!u.admin) throw new Error('Действие доступно только роли «' + APP.admin + '».'); return u; }
+
+/* ---------------- Чтение / запись таблиц ---------------- */
+function keyFromHeader_(h) { const m = String(h).match(/\(([^)]+)\)\s*$/); return m ? m[1] : String(h); }
+
+function fmtDate_(d) {
+  const t = d.getHours() || d.getMinutes();
+  return Utilities.formatDate(d, TZ, t ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
+}
+function decode_(k, v) {
+  if (v === '' || v === null) return EMPTY_STR[k] ? '' : undefined;
+  if (v instanceof Date) return fmtDate_(v);
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if ((s[0] === '[' || s[0] === '{') && s.length > 1) { try { return JSON.parse(s); } catch (e) { return v; } }
+    const u = s.toUpperCase();
+    if (u === 'TRUE' || u === 'FALSE') return u === 'TRUE';
+    if (!TEXT_KEYS[k] && /^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  }
+  return v;
+}
+function encode_(v) {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+}
+
+function readTable_(ss, key) {
+  const sh = ss.getSheetByName(TABLES[key][0]);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const vals = sh.getDataRange().getValues();
+  const keys = vals[0].map(keyFromHeader_);
+  const rows = vals.slice(1).filter(r => r.some(c => c !== '')).map(r => {
+    const o = {};
+    keys.forEach((k, i) => { const v = decode_(k, r[i]); if (v !== undefined) o[k] = v; });
+    return o;
+  });
+  if (key === 'staff') return rows.map(r => r.name);
+  if (key === 'moves') rows.forEach(r => delete r._k);
+  return rows;
+}
+
+function readMeta_(ss) {
+  const sh = ss.getSheetByName(META_SHEET); const o = {};
+  if (!sh || sh.getLastRow() < 2) return o;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => { if (r[0] !== '') o[r[0]] = decode_('', r[1]); });
+  return o;
+}
+
+function readAll_(ss) {
+  const st = {};
+  Object.keys(TABLES).forEach(k => st[k] = readTable_(ss, k));
+  const meta = readMeta_(ss);
+  Object.keys(meta).forEach(k => st[k] = meta[k]);
+  return st;
+}
+
+/** Upsert строк по ключу и удаление по ключам; новые поля добавляются колонками справа. */
+function writeTable_(ss, key, up, del) {
+  const [sheetName, pk, labels] = TABLES[key];
+  const sh = ss.getSheetByName(sheetName);
+  const lastCol = Math.max(1, sh.getLastColumn());
+  const data = sh.getLastRow() ? sh.getRange(1, 1, sh.getLastRow(), lastCol).getValues() : [[]];
+  const header = data[0].filter(String);
+  const keys = header.map(keyFromHeader_);
+  up.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k)) { keys.push(k); header.push((labels[k] || k) + ' (' + k + ')'); } }));
+  const rows = data.slice(1).map(r => { const a = keys.map((_, i) => i < r.length ? r[i] : ''); return a; });
+  const pi = keys.indexOf(pk);
+  const idx = {}; rows.forEach((r, i) => idx[String(r[pi])] = i);
+  const dels = {}; (del || []).forEach(k => dels[String(k)] = 1);
+  up.forEach(r => {
+    const line = keys.map(k => encode_(r[k]));
+    const k = String(r[pk]);
+    if (k in idx) rows[idx[k]] = line; else { idx[k] = rows.length; rows.push(line); }
+  });
+  const out = rows.filter(r => !dels[String(r[pi])]);
+  const oldRows = data.length - 1;
+  sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold').setBackground('#F2C500');
+  if (out.length) {
+    const rng = sh.getRange(2, 1, out.length, keys.length);
+    rng.setNumberFormat('@');
+    rng.setValues(out.map(r => r.map(v => typeof v === 'number' || typeof v === 'boolean' ? String(v) : v)));
+  }
+  if (oldRows > out.length) sh.getRange(2 + out.length, 1, oldRows - out.length, Math.max(keys.length, lastCol)).clearContent();
+}
+
+function writeMeta_(ss, meta) {
+  const sh = ss.getSheetByName(META_SHEET);
+  const cur = readMeta_(ss); Object.keys(meta).forEach(k => cur[k] = meta[k]);
+  const rows = Object.keys(cur).map(k => [k, encode_(cur[k])]);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).clearContent();
+  if (rows.length) { const r = sh.getRange(2, 1, rows.length, 2); r.setNumberFormat('@'); r.setValues(rows.map(x => [x[0], String(x[1])])); }
+}
+
+function normRows_(key, rows) {
+  if (key === 'staff') return rows.map(n => ({name: n}));
+  if (key === 'moves') return rows.map(r => Object.assign({_k: moveKey_(r)}, r));
+  return rows;
+}
+function moveKey_(r) {
+  const s = [r.ts, r.type, r.p, r.q, r.ref, r.u || ''].join('|');
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8)).slice(0, 16);
+}
+
+/* ---------------- API для клиента (google.script.run) ---------------- */
+function api_bootstrap() {
+  const user = currentUser_();
+  const ss = ss_();
+  const st = readAll_(ss);
+  const empty = !st.parts.length && !st.cars.length && !st.sups.length;
+  return {user: user, state: empty ? null : st, rev: rev_(), backup: backupStatus_(), ssUrl: user.admin ? ss.getUrl() : ''};
+}
+
+function api_load() { currentUser_(); return {state: readAll_(ss_()), rev: rev_()}; }
+
+/** Первая загрузка данных в пустую таблицу (демо или пустой склад). */
+function api_init(state) {
+  requireAdmin_();
+  return withLock_(() => {
+    const ss = ss_();
+    Object.keys(TABLES).forEach(k => writeTable_(ss, k, normRows_(k, state[k] || []), []));
+    const meta = {}; Object.keys(state).forEach(k => { if (!TABLES[k]) meta[k] = state[k]; });
+    writeMeta_(ss, meta);
+    return bump_();
+  });
+}
+
+/** patch = {tables:{key:{up:[...], del:[...]}}, meta:{...}} */
+function api_save(patch) {
+  const user = currentUser_();
+  return withLock_(() => {
+    const ss = ss_();
+    Object.keys(patch.tables || {}).forEach(k => {
+      if (!TABLES[k]) return;
+      const t = patch.tables[k];
+      writeTable_(ss, k, normRows_(k, t.up || []), t.del || []);
+    });
+    if (patch.meta && Object.keys(patch.meta).length) writeMeta_(ss, patch.meta);
+    return {rev: bump_(), by: user.email};
+  });
+}
+
+function api_rev() { return rev_(); }
+
+function api_backupNow() { const u = requireAdmin_(); return backupNow_('Вручную', u.email); }
+function api_backups() {
+  requireAdmin_();
+  const sh = ss_().getSheetByName(BACKUP_SHEET);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues().reverse().slice(0, 60)
+    .map(r => ({ts: r[0], status: r[1], reason: r[2], who: r[3], xlsx: r[4], json: r[5], kb: r[6], err: r[7]}));
+}
+/** JSON всех данных для скачивания на компьютер. */
+function api_exportJson() { requireAdmin_(); return JSON.stringify({app: APP.name, exported: fmtDate_(new Date()), state: readAll_(ss_())}); }
+/** Восстановление из JSON-копии в Drive. Перед восстановлением делается свежая копия. */
+function api_restore(fileId) {
+  const u = requireAdmin_();
+  const data = JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString());
+  backupNow_('Перед восстановлением', u.email);
+  return withLock_(() => {
+    const ss = ss_();
+    Object.keys(TABLES).forEach(k => {
+      const sh = ss.getSheetByName(TABLES[k][0]);
+      if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent();
+      writeTable_(ss, k, normRows_(k, data.state[k] || []), []);
+    });
+    const meta = {}; Object.keys(data.state).forEach(k => { if (!TABLES[k]) meta[k] = data.state[k]; });
+    writeMeta_(ss, meta);
+    return bump_();
+  });
+}
+
+/* ---------------- Бэкап ---------------- */
+function scheduledBackup() { backupNow_('По расписанию', 'триггер'); }
+function backupWatchdog() {
+  const s = backupStatus_();
+  if (s.overdue) backupNow_('Догоняющий (пропущен плановый)', 'контроль');
+}
+
+function backupFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('BACKUP_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder(APP.folderName);
+  props.setProperty('BACKUP_FOLDER_ID', f.getId());
+  return f;
+}
+
+function backupNow_(reason, who) {
+  const ss = ss_();
+  const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd_HH-mm');
+  const log = ss.getSheetByName(BACKUP_SHEET);
+  try {
+    const folder = backupFolder_();
+    const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx';
+    const xlsx = UrlFetchApp.fetch(url, {headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
+    if (xlsx.getResponseCode() !== 200) throw new Error('Экспорт xlsx: HTTP ' + xlsx.getResponseCode());
+    const fx = folder.createFile(xlsx.getBlob().setName('phinist-wms_' + stamp + '.xlsx'));
+    const json = JSON.stringify({app: APP.name, exported: stamp, state: readAll_(ss)});
+    const fj = folder.createFile('phinist-wms_' + stamp + '.json', json, 'application/json');
+    prune_(folder);
+    const kb = Math.round((fx.getSize() + fj.getSize()) / 1024);
+    log.appendRow([fmtDate_(new Date()), 'OK', reason, who, fx.getUrl(), fj.getId(), kb, '']);
+    PropertiesService.getScriptProperties().setProperty('LAST_BACKUP_OK', new Date().toISOString());
+    return {ok: true, xlsx: fx.getUrl(), kb: kb};
+  } catch (e) {
+    log.appendRow([fmtDate_(new Date()), 'ОШИБКА', reason, who, '', '', '', String(e)]);
+    const owner = PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL');
+    if (owner) MailApp.sendEmail(owner, 'Phinist WMS: бэкап не выполнен', 'Причина: ' + e + '\nТаблица: ' + ss.getUrl());
+    throw e;
+  }
+}
+
+function prune_(folder) {
+  const limit = Date.now() - APP.keepDays * 864e5;
+  const it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(); if (f.getDateCreated().getTime() < limit) f.setTrashed(true); }
+}
+
+function backupStatus_() {
+  const last = PropertiesService.getScriptProperties().getProperty('LAST_BACKUP_OK');
+  const hours = last ? (Date.now() - new Date(last).getTime()) / 36e5 : null;
+  return {last: last ? fmtDate_(new Date(last)) : '', hours: hours === null ? null : Math.round(hours), overdue: hours === null || hours > APP.maxAgeHours,
+          triggers: !!PropertiesService.getScriptProperties().getProperty('TRIGGERS_AT')};
+}
+
+/* ---------------- Служебное ---------------- */
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('Таблица занята другим сохранением, повторите через несколько секунд.');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function rev_() { return Number(PropertiesService.getScriptProperties().getProperty('REV') || 0); }
+function bump_() { const r = rev_() + 1; PropertiesService.getScriptProperties().setProperty('REV', String(r)); return r; }
