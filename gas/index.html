@@ -153,6 +153,13 @@ summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;gap:8px;align
 .hflow{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:4px 16px;margin-bottom:8px}.hflow summary{justify-content:space-between}.hflow ol{margin:4px 0 14px;padding-left:22px}.hflow li{margin:4px 0;max-width:80ch}.hflow p{margin:0 0 14px}.hflow .b{text-decoration:none}
 kbd.k{font:600 13px Inter,system-ui;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;background:var(--pan);margin-right:6px}
 h2[id^=h-]{scroll-margin-top:80px}
+.fwrap{max-width:760px;margin:0 auto}.fhead{border-top:6px solid var(--brand)}
+.fstep{display:flex;gap:12px;align-items:flex-start;margin-top:10px}.fn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px}
+.ftypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.ftype{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;color:var(--ink);font-weight:400}.ftype input{position:absolute;opacity:0;pointer-events:none}.ftype span{font-size:13px;color:var(--mut);font-weight:400}.ftype.on{border:2px solid var(--brand);background:color-mix(in srgb,var(--brand) 10%,var(--card))}.ftype:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--sl) 55%,transparent)}
+.ftbl input{width:110px}.ftbl tfoot td{border-bottom:0;padding-top:12px}
+.fmore{background:var(--pan);border-radius:12px;padding:2px 14px}.fmore summary{font-weight:600}.fmore textarea{width:100%;margin-bottom:12px;font:15px/1.4 ui-monospace,Menlo,monospace}
+.fsend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px}.fsend .mut{flex:1 1 260px}
 @media print{#side,.topbar,#bnav{display:none}.app{display:block}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -648,19 +655,31 @@ function vInbox(){const nw=st.responses.filter(r=>r.st==='new'),old=st.responses
     <div class="scroll"><table><thead><tr><th>Позиция</th><th class="num">Кол-во</th><th class="num">Цена</th><th></th></tr></thead><tbody>${respDiff(r)}</tbody></table></div>
     <div class="row" style="margin-top:10px"><button class="pri" data-a="applyResp" data-v="${esc(r.id)}">Применить к заказу</button><button data-a="rejectResp" data-v="${esc(r.id)}">Отклонить</button></div></div>`).join(''):'<p>Новых ответов нет.</p>'}
   ${old.length?`<h3>Обработанные</h3><table class="stack"><thead><tr><th>Время</th><th>Тип</th><th>Заказ</th><th>Поставщик</th><th>Итог</th></tr></thead><tbody>${old.map(r=>`<tr><td>${fmtD(r.ts)} ${esc(r.ts.slice(11))}</td><td>${esc(r.type)}</td><td>${esc(r.po)}</td><td>${esc(Sup(r.sup).name)}</td><td>${r.st==='applied'?'применён':'отклонён'}</td></tr>`).join('')}</tbody></table>`:''}`}
+const RT_HELP={'Котировка':['Цены и наличие','Заказа ещё нет, у вас спрашивают цену. Укажите, сколько можете поставить и почём.','Можем поставить'],
+ 'Подтверждение':['Принимаем заказ','Вы берёте заказ в работу. Укажите, что и когда привезёте.','Подтверждаем'],
+ 'Отгрузка':['Товар отправлен','Машина выехала. Укажите, сколько отгружено, и номер накладной.','Отгружено'],
+ 'Счёт':['Выставляем счёт','Укажите номер счёта и суммы. Оплата после приёмки на складе.','В счёте']};
+function fTotal(){let s=0;document.querySelectorAll('.fl').forEach(r=>{const q=parseFloat(r.querySelector('.fq').value)||0,pr=parseFloat(r.querySelector('.fpr').value)||0;const x=r.querySelector('.fsum');if(x)x.textContent=money(q*pr);s+=q*pr});const t=$('#ftot');if(t)t.textContent=money(s)}
+document.addEventListener('input',e=>{if(e.target.classList&&(e.target.classList.contains('fq')||e.target.classList.contains('fpr')))fTotal()});
 function vForm(){const f=ui.f;const sup=f.sup||st.sups[0].id;const pos=st.pos.filter(o=>o.sup===sup&&o.status!=='Черновик'&&o.status!=='Отменён');const o=pos.find(x=>x.id===f.po)||pos[0];
-  const t=f.type||'Подтверждение';
-  return `<div style="max-width:680px;margin:0 auto"><div class="pan" style="border-top:8px solid var(--sl)"><h2>Ответ поставщика Phinist</h2><p class="mut" style="margin:0">Так выглядит единая форма для поставщиков (в рабочей версии Google Форма). Ссылка в письме уже содержит номер заказа.</p></div>
-  <form data-a="submitForm" class="form" style="margin-top:16px">
-  <div class="wide"><div class="mut" style="font-weight:600">Тип ответа</div><div class="row">${RT.map(x=>`<label class="chk"><input type="radio" name="type" value="${x}" class="ft" ${x===t?'checked':''}> ${x}</label>`).join('')}</div></div>
+  const t=f.type||'Подтверждение',H=RT_HELP[t];const step=(n,title,hint)=>`<div class="fstep wide"><span class="fn">${n}</span><div><b>${title}</b>${hint?`<div class="mut">${hint}</div>`:''}</div></div>`;
+  const tot=o?o.lines.reduce((a,l)=>a+l.q*l.price,0):0;
+  return `<div class="fwrap"><div class="pan fhead"><h2>Ответ поставщика Phinist</h2><p style="margin:0">Это форма, которую заполняет <b>поставщик</b>. Ссылку на неё он получает в письме с заказом, номер заказа уже подставлен. Ответ приходит к нам данными, а не PDF: закупщик видит его в разделе <a href="#inbox">«Ответы поставщиков»</a> и применяет в один клик.</p><p class="mut" style="margin:8px 0 0">Здесь можно заполнить её от имени поставщика и посмотреть, что получит склад.</p></div>
+  <form data-a="submitForm" class="form" style="margin-top:18px">
+  ${step(1,'Что вы сообщаете?','Выберите один вариант. От него зависят поля ниже.')}
+  <div class="wide ftypes" role="radiogroup">${RT.map(x=>`<label class="ftype ${x===t?'on':''}"><input type="radio" name="type" value="${x}" class="ft" ${x===t?'checked':''}><b>${x}</b><span>${RT_HELP[x][1]}</span></label>`).join('')}</div>
+  ${step(2,'Какой заказ','В настоящей форме поставщик и номер уже заполнены по ссылке из письма.')}
   <label>Поставщик<select id="fs">${st.sups.map(x=>`<option value="${x.id}" ${x.id===sup?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
   <label>Номер заказа<select id="fp">${pos.map(x=>`<option ${o&&x.id===o.id?'selected':''}>${x.id}</option>`).join('')||'<option value="">нет заказов</option>'}</select></label>
-  ${t!=='Котировка'?`<label>${t==='Отгрузка'?'Дата доставки':t==='Счёт'?'Дата счёта':'Дата поставки'}<input name="eta" type="date" value="${o&&o.eta?o.eta:addDays(2)}"></label>`:''}
-  ${t==='Отгрузка'||t==='Счёт'?`<label>${t==='Счёт'?'Номер счёта':'Номер накладной'}<input name="doc" required></label>`:''}
-  ${o?`<div class="wide"><div class="mut" style="font-weight:600;margin-bottom:6px">Строки заказа ${t==='Отгрузка'?'(сколько отгружено)':t==='Котировка'?'(ваша цена)':''}</div>${o.lines.map((l,i)=>{const p=P(l.p);return `<div class="row" style="margin-bottom:8px"><span style="flex:1 1 200px">${esc(p.sku)} · ${esc(p.name)}</span><input class="fq" data-i="${i}" type="number" min="0" value="${l.q}" style="width:90px" aria-label="Количество"> шт. <input class="fpr" data-i="${i}" type="number" min="0" step="0.01" value="${l.price}" style="width:100px" aria-label="Цена"> €</div>`}).join('')}</div>`:''}
-  <label class="wide">Больше 10 строк? Вставьте CSV по шаблону: артикул;кол-во;цена<textarea id="fcsv" rows="3" style="font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)" placeholder="OF-2002;20;5.00"></textarea></label>
-  <label class="wide">Комментарий<input name="comment"></label>
-  <div class="row wide"><button class="pri" ${o?'':'disabled'}>Отправить ответ</button></div></form></div>`}
+  ${t!=='Котировка'?`${step(3,t==='Подтверждение'?'Когда привезёте':t==='Отгрузка'?'Документы отгрузки':'Реквизиты счёта','')}
+  <label>${t==='Отгрузка'?'Дата доставки на склад':t==='Счёт'?'Дата счёта':'Дата поставки'}<input name="eta" type="date" value="${o&&o.eta?o.eta:addDays(2)}"></label>
+  ${t==='Отгрузка'||t==='Счёт'?`<label>${t==='Счёт'?'Номер счёта':'Номер накладной'}<input name="doc" required placeholder="${t==='Счёт'?'INV-1234':'ТН-4471'}"></label>`:''}`:''}
+  ${o?`${step(t==='Котировка'?3:4,'Позиции заказа',`В колонке «${H[2]}» исправьте количество, если везёте меньше: 0 значит «нет в наличии». Цена указывается за 1 шт. в евро без НДС.`)}
+  <div class="wide scroll"><table class="ftbl stack"><thead><tr><th>Позиция</th><th class="num">Заказано</th><th>${H[2]}, шт.</th><th>Цена за шт., €</th><th class="num">Сумма</th></tr></thead><tbody>${o.lines.map((l,i)=>{const p=P(l.p);return `<tr class="fl"><td><b>${esc(p.name)}</b><div class="mut">${esc(p.sku)}${p.oem?' · OEM '+esc(p.oem):''}</div></td><td class="num">${l.q}</td><td><input class="fq" data-i="${i}" type="number" min="0" value="${l.q}" aria-label="${H[2]}, шт."></td><td><input class="fpr" data-i="${i}" type="number" min="0" step="0.01" value="${l.price}" aria-label="Цена за шт."></td><td class="num fsum">${money(l.q*l.price)}</td></tr>`}).join('')}</tbody><tfoot><tr><td colspan="4"><b>Итого без НДС</b></td><td class="num"><b id="ftot">${money(tot)}</b></td></tr></tfoot></table></div>
+  <details class="wide fmore"><summary>Больше 10 строк? Вставить списком из Excel</summary><p class="mut" style="margin:4px 0 8px">Скопируйте из Excel три колонки: артикул, количество, цена. Каждая позиция на своей строке, разделитель точка с запятой или табуляция. Пример строки: <code>OF-2002;20;5.00</code>. Строки с теми же артикулами заменят значения в таблице выше, остальные добавятся.</p><textarea id="fcsv" rows="4" aria-label="Список позиций"></textarea></details>`:''}
+  ${step(o?(t==='Котировка'?4:5):3,'Комментарий','Необязательно. Например: «Остаток масляных фильтров через неделю».')}
+  <label class="wide">Комментарий для закупщика<input name="comment"></label>
+  <div class="wide fsend"><button class="pri" ${o?'':'disabled'}>Отправить ответ</button><span class="mut">Что будет дальше: ответ попадёт в таблицу ответов, склад подтянет его в течение 15 минут, закупщик проверит и применит. Поставщику придёт копия ответа на почту.</span></div></form></div>`}
 
 /* ---------- Мобильный АРМ приёмщика ---------- */
 function vMobile(){const m=ui.m;const list=inbound().sort((a,b)=>a.eta.localeCompare(b.eta));const o=st.pos.find(x=>x.id===m.po);
