@@ -6,6 +6,19 @@
   let synced = null, timer = null, saving = false, dirty = false, ext = null, boot = null, rev = 0, status = 'ok';
 
   const call = (fn, ...args) => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
+  /* ---------- Кэш в браузере: интерфейс открывается сразу на последних данных ---------- */
+  const CK = 'phinist-wms-cache-v1';
+  let fresh = false, dataAt = null;
+  const fmtAt = d => d ? new Date(d).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
+  function cacheRead() { try { const c = JSON.parse(localStorage.getItem(CK)); return c && c.state && c.user ? c : null; } catch (e) { return null; } }
+  function cacheWrite(st) { try { localStorage.setItem(CK, JSON.stringify({at: dataAt, user: window.__WMS_USER, ss: window.__WMS_SS, backup: B.info, rev, state: st})); } catch (e) { console.warn('Кэш не записан', e); } }
+  function cacheClear() { try { localStorage.removeItem(CK); } catch (e) {} }
+  function setAge(mode) {
+    const el = document.getElementById('dage'); if (!el) return;
+    el.dataset.s = mode;
+    el.textContent = mode === 'load' ? `Данные на ${fmtAt(dataAt)} · обновляю…` : mode === 'off' ? `Нет связи · данные на ${fmtAt(dataAt)}` : `Данные на ${fmtAt(dataAt)}`;
+    el.title = mode === 'off' ? 'Не удалось получить свежие данные из Google Таблицы. Показаны сохранённые в этом браузере. Нажмите, чтобы повторить.' : mode === 'load' ? 'Показаны данные из кэша браузера, свежие загружаются из Google Таблицы' : 'Время последней загрузки из Google Таблицы. Нажмите, чтобы обновить.';
+  }
   const rowKey = (t, r) => { const k = TABLE_KEYS[t]; if (t === 'staff') return String(r); if (!k) return JSON.stringify([r.ts, r.type, r.p, r.q, r.ref, r.u || '']); return String(r[k]); };
   function snapshot(st) {
     const s = {tables: {}, meta: {}};
@@ -29,26 +42,26 @@
     if (el) { el.dataset.s = s; el.textContent = msg; el.title = msg; }
   }
   async function flush() {
-    timer = null; if (saving) { dirty = true; return; }
+    timer = null; if (saving || !fresh) { dirty = true; return; }
     const st = ext.getSt(); const d = diff(st); if (!d.n) { setStatus('ok', 'Сохранено'); return; }
     saving = true; setStatus('busy', 'Сохранение…');
-    try { const r = await call('api_save', d.patch); synced = d.now; rev = r.rev; setStatus('ok', 'Сохранено в Google Таблицу'); }
+    try { const r = await call('api_save', d.patch); synced = d.now; rev = r.rev; dataAt = Date.now(); cacheWrite(st); setAge('ok'); setStatus('ok', 'Сохранено в Google Таблицу'); }
     catch (e) { setStatus('err', 'Не сохранено, повтор через 10 с'); setTimeout(schedule, 10000); console.error(e); }
     finally { saving = false; if (dirty) { dirty = false; schedule(); } }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(flush, 800); }
-  window.__wmsSave = () => { if (ext && synced) { setStatus('busy', 'Есть несохранённые изменения'); schedule(); } };
+  window.__wmsSave = () => { if (ext && synced) { setStatus('busy', fresh ? 'Есть несохранённые изменения' : 'Изменения сохранятся после обновления данных'); schedule(); } };
   window.addEventListener('beforeunload', e => { if (timer || saving) { e.preventDefault(); e.returnValue = ''; } });
 
   /* Подтягиваем изменения коллег раз в минуту, если пользователь ничего не вводит */
   setInterval(async () => {
-    if (!ext || timer || saving || document.hidden) return;
+    if (!ext || !fresh || timer || saving || document.hidden) return;
     const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.id !== 'role') return;
     if (document.querySelector('dialog[open]')) return;
     try {
       const r = await call('api_rev'); if (r === rev) return;
       const d = await call('api_load'); rev = d.rev; synced = snapshot(d.state);
-      ext.setSt(d.state); ext.clearUndo(); ext.render(); setStatus('ok', 'Обновлено из таблицы');
+      ext.setSt(d.state); ext.clearUndo(); ext.render(); dataAt = Date.now(); cacheWrite(d.state); setAge('ok'); setStatus('ok', 'Обновлено из таблицы');
     } catch (e) { console.error(e); }
   }, 60000);
 
@@ -69,12 +82,13 @@
     bkJson: async () => { try { const s = await call('api_exportJson'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], {type: 'application/json'})); a.download = 'phinist-wms_' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { ext.toast('Ошибка: ' + (e.message || e)); } },
     bkRestore: id => ext.openDlg(`<h2>Восстановить из копии?</h2><p>Все текущие данные в таблице заменятся данными из этой копии. Перед заменой система сама сделает свежую копию, так что шаг можно откатить.</p><div class="row"><button class="pri" data-a="bkRestoreGo" data-v="${ext.esc(id)}">Восстановить</button><button data-a="close">Отмена</button></div>`),
     bkRestoreGo: async id => { ext.closeDlg(); ext.toast('Восстанавливаю…'); try { await call('api_restore', id); const d = await call('api_load'); rev = d.rev; synced = snapshot(d.state); ext.setSt(d.state); ext.clearUndo(); B.list = null; ext.render(); ext.toast('Данные восстановлены'); } catch (e) { ext.toast('Ошибка: ' + (e.message || e)); } },
+    dataRefresh: () => refresh(),
     initDemo: () => initWith(ext.getSt()),
     initEmpty: () => { const s = ext.getSt(); const e = {}; Object.keys(s).forEach(k => e[k] = Array.isArray(s[k]) && !['posts', 'staff'].includes(k) ? [] : s[k]); initWith(e); }
   };
   async function initWith(state) {
     ext.closeDlg(); ext.toast('Записываю данные в таблицу…');
-    try { const r = await call('api_init', state); rev = r; ext.setSt(state); synced = snapshot(state); ext.render(); ext.toast('Готово, данные в Google Таблице'); setStatus('ok', 'Сохранено'); }
+    try { const r = await call('api_init', state); rev = r; ext.setSt(state); synced = snapshot(state); ext.render(); dataAt = Date.now(); cacheWrite(state); setAge('ok'); ext.toast('Готово, данные в Google Таблице'); setStatus('ok', 'Сохранено'); }
     catch (e) { ext.toast('Ошибка: ' + (e.message || e)); }
   }
 
@@ -89,7 +103,7 @@
     Object.assign(api.A, actions);
     api.views.backup = ['Резервные копии', vBackup];
     const bell = document.getElementById('bell');
-    if (bell && !document.getElementById('sync')) bell.insertAdjacentHTML('beforebegin', '<span id="sync" class="sync" data-s="ok">Сохранено</span>');
+    if (bell && !document.getElementById('sync')) bell.insertAdjacentHTML('beforebegin', '<button type="button" id="dage" class="dage" data-a="dataRefresh"></button><span id="sync" class="sync" data-s="ok">Сохранено</span>');
   };
 
   function fatal(msg) {
@@ -97,19 +111,52 @@
   }
 
   /* ---------- Запуск ---------- */
-  window.addEventListener('DOMContentLoaded', async () => {
-    document.getElementById('main').innerHTML = '<p class="mut" style="padding:40px">Загружаю данные из Google Таблицы…</p>';
-    let b;
-    const slow = setTimeout(() => { const m = document.getElementById('main'); if (m && !window.__WMS_USER) m.innerHTML = '<div class="pan" style="max-width:560px;margin:40px auto"><h2>Google не отвечает</h2><p>Данные не пришли за 30 секунд. Обновите страницу. Если не помогает, откройте приложение в окне инкогнито и войдите только под одним Google-аккаунтом: Google часто ломает такие приложения, когда в браузере открыто несколько аккаунтов сразу.</p></div>'; }, 30000);
-    try { b = await call('api_bootstrap'); } catch (e) { clearTimeout(slow); fatal(e.message || e); return; }
-    clearTimeout(slow);
-    if (!b || !b.user) { fatal('Google вернул пустой ответ. Обновите страницу. Если не помогает, откройте приложение в окне инкогнито под одним Google-аккаунтом.'); return; }
-    window.__WMS_USER = b.user; window.__WMS_SS = b.ssUrl; B.info = b.backup; rev = b.rev;
-    window.__WMS_STATE = b.state;
-    try { window.__wmsBoot(); } catch (e) { console.error(e); document.getElementById('main').innerHTML = `<div class="pan" style="max-width:560px;margin:40px auto"><h2>Ошибка при запуске</h2><p>${String(e && e.message || e).replace(/</g, '&lt;')}</p><p class="mut">Пришлите этот текст разработчику.</p></div>`; return; }
-    if (b.state) synced = snapshot(ext.getSt());
-    else if (b.user.admin) ext.openDlg(`<h2>Таблица пуста</h2><p>С чего начать склад?</p><ul class="att"><li><span><b>Демо-данные</b><br><span class="mut">500 машин, 19 запчастей, 4 поставщика, ремонты и заказы, чтобы попробовать систему</span></span><button class="pri" data-a="initDemo">Загрузить демо</button></li><li><span><b>Пустой склад</b><br><span class="mut">Только 8 постов и настройки, справочники заполните в таблице или в приложении</span></span><button data-a="initEmpty">Начать с нуля</button></li></ul>`);
-    else { fatal('Склад ещё не настроен. Попросите руководителя открыть приложение и загрузить данные.'); return; }
-    if (b.user.admin && b.backup.overdue) ext.toast(b.backup.last ? `Внимание: резервной копии не было ${b.backup.hours} ч. Откройте «Резервные копии».` : 'Резервных копий ещё нет. Откройте раздел «Резервные копии» и сделайте первую.');
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Google Таблица не ответила за ' + Math.round(ms / 1000) + ' с')), ms))]);
+  const EMPTY_DLG = `<h2>Таблица пуста</h2><p>С чего начать склад?</p><ul class="att"><li><span><b>Демо-данные</b><br><span class="mut">500 машин, 19 запчастей, 4 поставщика, ремонты и заказы, чтобы попробовать систему</span></span><button class="pri" data-a="initDemo">Загрузить демо</button></li><li><span><b>Пустой склад</b><br><span class="mut">Только 8 постов и настройки, справочники заполните в таблице или в приложении</span></span><button data-a="initEmpty">Начать с нуля</button></li></ul>`;
+  let booted = false, loading = false;
+  function bootWith(user, state) {
+    window.__WMS_USER = user; window.__WMS_STATE = state;
+    try { window.__wmsBoot(); } catch (e) { console.error(e); document.getElementById('main').innerHTML = `<div class="pan" style="max-width:560px;margin:40px auto"><h2>Ошибка при запуске</h2><p>${String(e && e.message || e).replace(/</g, '&lt;')}</p><p class="mut">Пришлите этот текст разработчику.</p></div>`; throw e; }
+    booted = true;
+    if (state) synced = snapshot(ext.getSt());
+  }
+  /** Свежие данные с сервера. Если до этого работали на кэше, сначала досохраняем свои правки. */
+  async function refresh() {
+    if (loading) return; loading = true; if (booted) setAge('load');
+    try {
+      const b = await withTimeout(call('api_bootstrap'), 30000);
+      if (!b || !b.user) throw new Error('Google вернул пустой ответ');
+      B.info = b.backup; window.__WMS_SS = b.ssUrl;
+      if (booted && synced && (b.user.email !== (window.__WMS_USER || {}).email)) { cacheClear(); location.reload(); return; }
+      if (!booted) {
+        if (!b.state && !b.user.admin) { fatal('Склад ещё не настроен. Попросите руководителя открыть приложение и загрузить данные.'); return; }
+        bootWith(b.user, b.state); rev = b.rev; fresh = true;
+        if (!b.state) { ext.openDlg(EMPTY_DLG); return; }
+      } else {
+        window.__WMS_USER = b.user;
+        const pending = synced ? diff(ext.getSt()) : {n: 0};
+        if (pending.n) { await call('api_save', pending.patch); }
+        const d = pending.n ? await call('api_load') : {state: b.state, rev: b.rev};
+        rev = d.rev; fresh = true;
+        if (d.state) { synced = snapshot(d.state); const a = document.activeElement; ext.setSt(d.state); ext.clearUndo(); if (!(a && /INPUT|TEXTAREA/.test(a.tagName) && a.id !== 'gs')) ext.render(); }
+        if (pending.n) ext.toast('Изменения, сделанные на сохранённых данных, записаны в таблицу');
+      }
+      dataAt = Date.now(); cacheWrite(ext.getSt()); setAge('ok'); setStatus('ok', 'Данные свежие');
+      if (b.user.admin && b.backup.overdue) ext.toast(b.backup.last ? `Внимание: резервной копии не было ${b.backup.hours} ч. Откройте «Резервные копии».` : 'Резервных копий ещё нет. Откройте раздел «Резервные копии» и сделайте первую.');
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      if (/Доступ запрещён|Не удалось определить/.test(msg)) { cacheClear(); fatal(msg); return; }
+      if (!booted) { fatal(msg + '. Обновите страницу. Если не помогает, откройте приложение в окне инкогнито и войдите только под одним Google-аккаунтом: Google часто ломает такие приложения, когда в браузере открыто несколько аккаунтов сразу.'); return; }
+      setAge('off'); setStatus('err', 'Нет связи с таблицей, правки сохранятся позже');
+      setTimeout(refresh, 30000);
+    } finally { loading = false; }
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    const c = cacheRead();
+    if (c) {
+      dataAt = c.at; rev = c.rev || 0; B.info = c.backup || null; window.__WMS_SS = c.ss || '';
+      try { bootWith(c.user, c.state); setAge('load'); setStatus('busy', 'Открыто на сохранённых данных'); } catch (e) { cacheClear(); location.reload(); return; }
+    } else document.getElementById('main').innerHTML = '<p class="mut" style="padding:40px">Загружаю данные из Google Таблицы…</p>';
+    refresh();
   });
 })();
