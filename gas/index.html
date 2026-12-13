@@ -160,6 +160,10 @@ h2[id^=h-]{scroll-margin-top:80px}
 .ftbl input{width:110px}.ftbl tfoot td{border-bottom:0;padding-top:12px}
 .fmore{background:var(--pan);border-radius:12px;padding:2px 14px}.fmore summary{font-weight:600}.fmore textarea{width:100%;margin-bottom:12px;font:15px/1.4 ui-monospace,Menlo,monospace}
 .fsend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px}.fsend .mut{flex:1 1 260px}
+button.kpi{display:block;width:100%;text-align:left;font:inherit;color:inherit;min-height:auto;cursor:pointer;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s}
+button.kpi::after{content:"→";position:absolute;top:12px;right:14px;color:var(--mut);font-weight:700;opacity:.5;transition:opacity .15s,transform .15s}
+button.kpi:hover{border-color:var(--ink);box-shadow:0 6px 18px #10182822;transform:translateY(-1px)}button.kpi:hover::after{opacity:1;transform:translateX(3px)}
+button.kpi.r:hover{border-color:var(--red)}button.kpi span{display:block}
 @media print{#side,.topbar,#bnav{display:none}.app{display:block}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -507,11 +511,11 @@ function vOverview(){
   const last=st.moves.slice(-6).reverse();
   return `<h2>${plural(low.length,'позиция','позиции','позиций')} ниже минимума, ${plural(waitR.length,'машина ждёт','машины ждут','машин ждут')} запчасти</h2>
   <div class="kpis">
-    <div class="kpi ${low.length?'r':''}"><b>${low.length}</b><span>позиций в дефиците</span></div>
-    <div class="kpi"><b>${open.length}</b><span>машин из ${FLEET} в ремонте (${(open.length/FLEET*100).toFixed(1)}%)</span></div>
-    <div class="kpi ${idle?'r':''}"><b>${idle}</b><span>машино-дней простоя из-за запчастей</span></div>
-    <div class="kpi ${late.length?'r':''}"><b>${inb.length}</b><span>поставок в пути${late.length?`, ${late.length} просрочено`:''}</span></div>
-    <div class="kpi"><b>${money(val)}</b><span>запас по закупочной цене</span></div>
+    <button class="kpi go ${low.length?'r':''}" data-a="kpiGo" data-v="low" title="Открыть остатки: только дефицит"><b>${low.length}</b><span>позиций в дефиците</span></button>
+    <button class="kpi go" data-a="kpiGo" data-v="open" title="Открыть ремонты в работе"><b>${open.length}</b><span>машин из ${FLEET} в ремонте (${(open.length/FLEET*100).toFixed(1)}%)</span></button>
+    <button class="kpi go ${idle?'r':''}" data-a="kpiGo" data-v="wait" title="Открыть ремонты, которые ждут запчасти"><b>${idle}</b><span>машино-дней простоя из-за запчастей</span></button>
+    <button class="kpi go ${late.length?'r':''}" data-a="kpiGo" data-v="inb" title="Открыть приёмку: ожидаемые поставки"><b>${inb.length}</b><span>поставок в пути${late.length?`, ${late.length} просрочено`:''}</span></button>
+    <button class="kpi go" data-a="kpiGo" data-v="val" title="Открыть виртуальные склады: запас в деньгах"><b>${money(val)}</b><span>запас по закупочной цене</span></button>
   </div>
   <div class="grid2">
     <section><h3>Что сделать сегодня</h3><ul class="att">${items.join('')||'<li>Всё в порядке.</li>'}</ul>
@@ -543,10 +547,12 @@ function stockTable(){
 /* ---------- Ремонты ---------- */
 function sortedRepairs(){return st.repairs.slice().sort((a,b)=>(a.status==='Готово')-(b.status==='Готово')||b.id.localeCompare(a.id))}
 function cur(){return st.repairs.find(x=>x.id===ui.repair)||sortedRepairs()[0]}
+const RF={'':['Все',()=>true],open:['В работе',r=>r.status!=='Готово'],wait:['Ждут запчасти',r=>r.status!=='Готово'&&r.lines.some(l=>l.st==='wait')],com:['Коммерческие',r=>r.kind==='Коммерческий']};
 function vRepairs(){
-  const rs=sortedRepairs();const r=cur();if(r)ui.repair=r.id;
+  const f=RF[ui.rf||'']||RF[''];const rs=sortedRepairs().filter(f[1]);let r=cur();if(r&&!rs.includes(r))r=rs[0];if(r)ui.repair=r.id;
   return `<div class="top"><h2>Ремонты и выдача запчастей</h2><button class="pri" data-a="newRepair">Новый заказ-наряд</button></div>
-  <div class="split"><div class="list">${rs.map(x=>`<button class="item ${x===r?'on':''}" data-a="selRepair" data-v="${esc(x.id)}"><b>${esc(x.plate)}</b> · ${esc(x.model)}<div class="mut">${esc(x.id)}${x.post?' · пост '+x.post:''} · ${x.kind==='Коммерческий'?'<span class="b a">Клиент</span> ':''}${rBadge(esc(x.status))}</div></button>`).join('')}</div>
+  <div class="row rchips" style="margin:-4px 0 12px">${Object.entries(RF).map(([k,[t,fn]])=>`<button class="sm ${(ui.rf||'')===k?'pri':''}" data-a="rf" data-v="${k}">${t} <span class="mut">${st.repairs.filter(fn).length}</span></button>`).join('')}</div>
+  <div class="split"><div class="list">${rs.length?'':'<p class="mut" style="padding:14px">Нет нарядов по этому фильтру.</p>'}${rs.map(x=>`<button class="item ${x===r?'on':''}" data-a="selRepair" data-v="${esc(x.id)}"><b>${esc(x.plate)}</b> · ${esc(x.model)}<div class="mut">${esc(x.id)}${x.post?' · пост '+x.post:''} · ${x.kind==='Коммерческий'?'<span class="b a">Клиент</span> ':''}${rBadge(esc(x.status))}</div></button>`).join('')}</div>
   <div>${r?repairDetail(r):'<p class="mut">Нет заказ-нарядов.</p>'}</div></div>`;
 }
 const LST={pick:['Ждёт подбора','r'],picked:['Подобрано','a'],appr:['Согласовано','s'],ordered:['Заказано','a'],issue:['В зоне выдачи','s'],reserved:['В резерве','s'],wait:['Нет на складе','r'],issued:['Выдано',''],inst:['Установлено',''],bad:['Не подошло, возврат','r']};
@@ -1039,6 +1045,8 @@ document.addEventListener('click',e=>{if(!e.target.closest('.gsw'))$('#gsr').cla
 
 /* ---------- Действия ---------- */
 const A={};Object.assign(A,LA);
+A.rf=v=>{ui.rf=v;render()};
+A.kpiGo=v=>{if(v==='low'){ui.low=true;ui.q='';ui.cat='';go('stock')}else if(v==='open'||v==='wait'){ui.rf=v;const r=sortedRepairs().find(RF[v][1]);if(r)ui.repair=r.id;go('repairs')}else if(v==='inb'){const l=inbound().sort((a,b)=>a.eta.localeCompare(b.eta));if(l[0])ui.rcv=l[0].id;go('receiving')}else if(v==='val')go('warehouses')};
 A.hjump=id=>{const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})};
 A.undo=()=>{const s=undo.pop();if(s){st=JSON.parse(s);save();render();toast('Действие отменено')}};
 A.close=()=>closeDlg();
