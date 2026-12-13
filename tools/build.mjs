@@ -45,6 +45,7 @@ writeFileSync(out + 'index.html', html);
 cpSync(root + 'prototype/assets/phinist-logo.png', out + 'assets/phinist-logo.png');
 cpSync(root + 'web/icons', out + 'icons', {recursive: true});
 cpSync(root + 'web/manifest.webmanifest', out + 'manifest.webmanifest');
+cpSync(root + 'web/privacy.html', out + 'privacy.html');
 writeFileSync(out + 'sw.js', read('web/sw.js').replace('__BUILD__', ver));
 writeFileSync(out + '.nojekyll', '');
 console.log('dist/ готов, версия', ver, '·', Math.round(html.length / 1024), 'КБ', cfg.clientId ? '' : '· ВНИМАНИЕ: clientId не задан');
