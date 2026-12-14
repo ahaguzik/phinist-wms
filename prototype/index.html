@@ -202,6 +202,7 @@ table.abc{width:auto;border-collapse:separate;border-spacing:4px}table.abc th{ba
 .rlhead{margin-bottom:14px}.rltop{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between;margin-bottom:10px}.rlbar{height:10px;border-radius:6px;background:var(--pan);overflow:hidden}.rlbar i{display:block;height:100%;background:var(--ok);border-radius:6px;transition:width .3s}
 .rlph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.rlph .mut{font-weight:400;font-size:14px}.rlstep summary b{flex:1 1 220px}.rlno{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:var(--pan);font-weight:700;font-size:13px}.rlstep.done .rlno{background:var(--ok);color:#fff}.rlstep.done summary b{color:var(--mut)}.rlstep summary b{font-weight:600}
 .rlact{margin:0 0 14px;gap:8px;align-items:center}.rlsp{flex:1}.rlfact{background:var(--pan);border-radius:8px;padding:8px 12px}.rlban{margin-bottom:18px}
+.rlg{margin-bottom:14px}.rlg .scroll{overflow-x:auto}.gantt{display:block;font-family:inherit}.gantt .gt{font-size:11px;fill:var(--mut)}.gantt .gm{font-weight:700;fill:var(--ink)}.gantt .gp{font-size:12px;font-weight:700;fill:var(--ink);text-transform:uppercase;letter-spacing:.02em}.gantt .gl{font-size:12.5px;fill:var(--ink)}.gantt .gd{fill:var(--mut)}.gantt .gk{font-size:11px;fill:#fff;font-weight:700}.gantt .hit{cursor:pointer}.gantt .hit:hover rect:first-of-type{fill:var(--pan)}.rlleg{gap:6px 14px;margin-top:10px;font-size:13px;align-items:center}.rlleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}.rlsd{display:flex;gap:8px;align-items:center}.rlsd input{min-height:36px}.rldt{font-size:13px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
@@ -1659,6 +1660,35 @@ const RL=[
  {id:'cycle',t:'Перейти на циклическую инвентаризацию',who:'Кладовщик',s:['Вместо больших пересчётов система сама подсказывает, что пора пересчитать: класс A каждые 7 дней, B раз в месяц, C раз в квартал.','Пересчёт занимает 10–15 минут в день, склад не останавливается.'],go:[['inventory','Инвентаризация']]},
  {id:'review',t:'Через 4 недели проверить результат',who:'Руководитель',s:['Выборочно пересчитайте 20 позиций: совпасть должно минимум 98%.','В «Журнале» все выдачи привязаны к нарядам, все приходы к приёмкам.','В «Отчётах» посмотрите расход, поставщиков (срок и вовремя) и простои ремонтов в ожидании запчастей.','Ни один заказ поставщику не ушёл мимо системы, резервная копия делается каждый день.'],go:[['reports','Отчёты'],['log','Журнал']]}]]];
 const RL_ALL=RL.flatMap(x=>x[2]);
+/* Диаграмма Ганта внедрения. Даты плана от 15.12.2026, сдвигаются полем «Начало внедрения». */
+const RL_BASE='2026-12-15',RL_HOL=['2026-12-24','2026-12-25','2026-12-26','2027-01-01','2027-01-06'];
+const RL_D={team:[0,0],users:[0,1],backup:[1,1],clean:[2,3],sups:[2,4],catalog:[3,7],cars:[3,7],company:[6,7],zones:[6,7],cells:[7,8],place:[8,9],freeze:[13,15],count:[13,14],post:[15,15],train:[21,22],testpo:[21,25],repairs:[23,25],daily:[21,32],auto:[35,36],cycle:[35,46],review:[63,63]};
+const rlAdd=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return dstr(d)};
+const rlDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const rlStart=()=>(st.cfg&&st.cfg.rlStart)||RL_BASE;
+const rlDates=id=>{const d=RL_D[id]||[0,0],s=rlStart();return [rlAdd(s,d[0]),rlAdd(s,d[1])]};
+const RL_MON=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const RL_MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const rlDay=s=>{const [y,m,d]=s.split('-');return `${+d} ${RL_MON[+m-1]}`};
+const rlSpan=(a,b)=>a===b?rlDay(a):a.slice(0,7)===b.slice(0,7)?`${+a.slice(8)}–${rlDay(b)}`:`${rlDay(a)} – ${rlDay(b)}`;
+function rlPhaseDates(steps){const ds=steps.map(s=>rlDates(s.id));const a=ds.map(x=>x[0]).sort()[0],b=ds.map(x=>x[1]).sort().slice(-1)[0];return rlSpan(a,b)}
+function rlGantt(){const s0=rlStart(),all=RL_ALL.map(s=>rlDates(s.id)),end=all.map(x=>x[1]).sort().slice(-1)[0],n=rlDiff(s0,end)+4,dw=10,lw=250,rh=26,ph=24,t=today();
+  let y=34,rows='',grid='';
+  for(let i=0;i<n;i++){const d=rlAdd(s0,i),wd=new Date(d+'T12:00:00').getDay(),x=lw+i*dw;
+    if(RL_HOL.includes(d)||wd===0||wd===6)grid+=`<rect x="${x}" y="30" width="${dw}" height="__H__" fill="${RL_HOL.includes(d)?'var(--red)':'var(--ink)'}" opacity="${RL_HOL.includes(d)?.08:.04}"/>`;
+    if(d.slice(8)==='01'||i===0||wd===1)grid+=`<line x1="${x}" x2="${x}" y1="${wd===1?16:0}" y2="__H__" stroke="var(--line)"/><text x="${x+3}" y="${d.slice(8)==='01'||i===0?11:26}" class="gt${d.slice(8)==='01'||i===0?' gm':''}">${d.slice(8)==='01'||i===0?RL_MN[+d.slice(5,7)-1]:+d.slice(8)}</text>`}
+  let no=0;RL.forEach(([ph0,,steps])=>{const dn=steps.filter(s=>rlDone(s.id)).length;rows+=`<text x="4" y="${y+16}" class="gp">${esc(ph0)}</text><text x="${lw-6}" y="${y+16}" text-anchor="end" class="gt">${dn}/${steps.length}</text>`;y+=ph;
+    steps.forEach(s=>{no++;const [a,b]=rlDates(s.id),x=lw+rlDiff(s0,a)*dw,w=(rlDiff(a,b)+1)*dw-2,d=rlDone(s.id),late=!d&&b<t,cur=!d&&a<=t&&b>=t;
+      const c=d?'var(--ok)':late?'var(--red)':cur?'var(--brand)':'var(--sl)';const nm=s.t.length>31?s.t.slice(0,30)+'…':s.t;
+      rows+=`<g class="hit" data-a="rlStep" data-v="${s.id}"><title>${no}. ${esc(s.t)}: ${rlSpan(a,b)}${d?', выполнено':late?', просрочено':''}</title><rect x="0" y="${y}" width="${lw+n*dw}" height="${rh}" fill="transparent"/><text x="4" y="${y+17}" class="gl${d?' gd':''}">${no}. ${esc(nm)}</text><rect x="${x+1}" y="${y+5}" width="${w}" height="${rh-10}" rx="4" fill="${c}" opacity="${d?.85:1}"/>${d?`<text x="${x+w/2+1}" y="${y+17}" text-anchor="middle" class="gk">✓</text>`:''}</g>`;y+=rh})});
+  const H=y+6,W=lw+n*dw,ti=rlDiff(s0,t);grid=grid.replace(/__H__/g,H);
+  const tl=ti>=0&&ti<n?`<line x1="${lw+ti*dw+dw/2}" x2="${lw+ti*dw+dw/2}" y1="28" y2="${H}" stroke="var(--red)" stroke-width="2"/><text x="${lw+ti*dw+dw/2+4}" y="${H-4}" class="gt" fill="var(--red)">сегодня</text>`:'';
+  return `<div class="pan rlg"><div class="rltop"><b>Диаграмма Ганта</b><label class="mut rlsd">Начало внедрения <input type="date" id="rlstart" value="${rlStart()}" ${isAdmin()?'':'disabled'}></label></div>
+  <div class="scroll"><svg class="gantt" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Диаграмма Ганта внедрения: ${RL_ALL.length} шагов с ${rlDay(s0)} по ${rlDay(end)}">${grid}${tl}${rows}</svg></div>
+  <div class="row rlleg"><span><i style="background:var(--ok)"></i>выполнено</span><span><i style="background:var(--brand)"></i>идёт сейчас</span><span><i style="background:var(--red)"></i>просрочено</span><span><i style="background:var(--sl)"></i>впереди</span><span><i style="background:var(--red);opacity:.25"></i>праздник</span><span class="mut">Нажмите на строку, чтобы открыть шаг. Если начинаете позже, поменяйте дату начала: весь план сдвинется.</span></div></div>`}
+A.rlStep=id=>{const el=document.getElementById('rl-'+id);if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}};
+document.addEventListener('change',e=>{if(e.target.id!=='rlstart'||!e.target.value)return;const v=e.target.value;act(`План внедрения начинается ${rlDay(v)}`,()=>{st.cfg=st.cfg||{};st.cfg.rlStart=v})});
+
 function rlDemo(){return st.sups.some(s=>/\.example$/i.test(String(s.email||'')))}
 const rlState=()=>{st.rollout=st.rollout||{};return st.rollout};
 const rlDone=id=>!!(st.rollout&&st.rollout[id]);
@@ -1666,15 +1696,15 @@ function rlNext(){return RL_ALL.find(s=>!rlDone(s.id))}
 function rlWho(){const u=window.__WMS_USER||{};return u.name||u.email||ROLE}
 function rlLink([k,l]){if(k.startsWith('settings:'))return `<button class="sm" data-a="rlGo" data-v="${esc(k)}">${esc(l)}</button>`;if(k.startsWith('cat:'))return `<button class="sm" data-a="rlGo" data-v="${esc(k)}">${esc(l)}</button>`;if(!views[k])return '';return `<a class="b s" href="#${k}">${esc(l)} →</a>`}
 function rlHtml(){const q=(ui.hq||'').trim();let n=0;const next=rlNext(),done=RL_ALL.filter(s=>rlDone(s.id)).length,pc=Math.round(done*100/RL_ALL.length);
-  const phases=RL.map(([ph,dates,steps])=>{const items=steps.map(s=>{const no=++n;if(!helpMatch(ph,s.t,s.who,s.s))return '';const d=st.rollout&&st.rollout[s.id];const f=s.fact?s.fact():'';const hint=!d&&s.auto&&s.auto();
-    return `<details class="hflow rlstep${d?' done':''}" id="rl-${s.id}" ${q||(next&&next.id===s.id)?'open':''}><summary><span class="rlno" aria-hidden="true">${d?'✓':no}</span><b>${esc(s.t)}</b><span class="row"><span class="b">${esc(s.who)}</span>${d?`<span class="b s">Готово ${fmtD(d.at)}</span>`:hint?'<span class="b a">Похоже, сделано</span>':''}</span></summary>
+  const phases=RL.map(([ph,,steps])=>{const dates=rlPhaseDates(steps);const items=steps.map(s=>{const no=++n;if(!helpMatch(ph,s.t,s.who,s.s))return '';const d=st.rollout&&st.rollout[s.id];const f=s.fact?s.fact():'';const hint=!d&&s.auto&&s.auto();
+    return `<details class="hflow rlstep${d?' done':''}" id="rl-${s.id}" ${q||(next&&next.id===s.id)?'open':''}><summary><span class="rlno" aria-hidden="true">${d?'✓':no}</span><b>${esc(s.t)}</b><span class="row"><span class="mut rldt">${rlSpan(...rlDates(s.id))}</span><span class="b">${esc(s.who)}</span>${d?`<span class="b s">Готово ${fmtD(d.at)}</span>`:hint?'<span class="b a">Похоже, сделано</span>':''}</span></summary>
     <ol>${s.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${f?`<p class="mut rlfact">Сейчас: ${esc(f)}</p>`:''}
     <div class="row rlact">${(s.act||[]).map(([a,l],i)=>{const [fn,v]=a.split(':');return `<button class="sm${i?'':' pri'}" data-a="${fn}" data-v="${esc(v||'')}">${esc(l)}</button>`}).join('')}${(s.go||[]).map(rlLink).join('')}
     <span class="rlsp"></span>${d?`<span class="mut">Отметил(а): ${esc(d.by||'—')}, ${esc(d.at)}</span><button class="sm" data-a="rlUndo" data-v="${s.id}">Снять отметку</button>`:`<button class="sm pri" data-a="rlMark" data-v="${s.id}">Шаг выполнен</button>`}</div></details>`}).join('');
     if(!items)return '';const dn=steps.filter(s=>rlDone(s.id)).length;return `<h3 class="hg rlph">${esc(ph)} <span class="mut">${esc(dates)}</span><span class="b ${dn===steps.length?'s':''}">${dn} из ${steps.length}</span></h3>${items}`}).join('');
   if(!phases)return '';
   return `<h2 id="h-roll">Внедрение: пошаговый план</h2>${q?'':`<div class="pan rlhead"><div class="rltop"><b>Готово ${done} из ${RL_ALL.length} шагов</b><span class="mut">${next?'Следующий шаг: '+esc(next.t):'Все шаги выполнены, склад работает в системе'}</span></div><div class="rlbar" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Прогресс внедрения"><i style="width:${pc}%"></i></div>
-  <p class="mut" style="margin:8px 0 0">Шаги идут по порядку. Откройте шаг, сделайте, что в нём написано, и нажмите «Шаг выполнен». Отметки видят все сотрудники. Метка «Похоже, сделано» значит, что система видит нужные данные, но отметку ставит человек.</p></div>`}${phases}`}
+  <p class="mut" style="margin:8px 0 0">Шаги идут по порядку. Откройте шаг, сделайте, что в нём написано, и нажмите «Шаг выполнен». Отметки видят все сотрудники. Метка «Похоже, сделано» значит, что система видит нужные данные, но отметку ставит человек.</p></div>${rlGantt()}`}${phases}`}
 A.rlMark=id=>{const s=RL_ALL.find(x=>x.id===id);act(`Шаг «${s.t}» выполнен`,()=>{rlState()[id]={at:stamp(),by:rlWho()}});setTimeout(()=>{const n=rlNext();const el=n&&document.getElementById('rl-'+n.id);if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}},50)};
 A.rlUndo=id=>act('Отметка снята',()=>{delete rlState()[id]});
 A.rlGo=v=>{const [k,t]=v.split(':');if(k==='settings'){ui.st=t;go('settings')}else if(k==='cat'){ui.cv=t;go('catalog')}};
