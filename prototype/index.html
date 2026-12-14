@@ -108,6 +108,13 @@ ul.att{list-style:none;padding:0;margin:0}
 ul.att li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 ul.att li:last-child{border-bottom:0}
 dialog{border:0;border-radius:16px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--card);color:var(--ink);box-shadow:0 24px 64px #0006}
+.rper{display:flex;gap:6px;align-items:center;margin:-4px 0 12px;padding-bottom:2px}.rper button{flex:none}.rper .rpcal{display:inline-flex;gap:8px;align-items:center;border-color:var(--ink)}
+.rpw{display:grid;grid-template-columns:minmax(150px,190px) 1fr;gap:16px;margin-top:14px}.rpre{display:grid;gap:4px;align-content:start}.rpre button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;min-height:44px;padding:4px 10px;line-height:1.2}.rpre small{font-weight:400;opacity:.7;font-size:11px}
+.rcal{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:12px;align-items:start}.rcal .nav{min-width:36px;padding:0;font-size:20px;margin-top:-4px}.mo>b{display:block;text-align:center;margin-bottom:6px;font-size:14px}
+.cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0;text-align:center}.cg i{font-style:normal;font-size:11px;color:var(--mut);padding:2px 0}.cg span,.cg button{min-height:34px;font-size:13px;display:grid;place-items:center}.cg span.x{color:var(--mut);opacity:.4}
+.cg button{border:0;background:none;border-radius:0;padding:0;color:var(--ink);font-weight:500;min-width:0}.cg button:hover{background:var(--pan);border-radius:8px}.cg button.old{color:var(--mut)}.cg button.td{text-decoration:underline;text-underline-offset:3px}
+.cg button.in{background:light-dark(#fff4bf,#3a3210);border-radius:0}.cg button.s,.cg button.e{background:light-dark(#111,var(--brand));color:light-dark(#fff,#111);border-radius:8px;font-weight:700}
+@media(max-width:600px){.rpw{grid-template-columns:1fr}.rpre{grid-template-columns:1fr 1fr}.rcal{grid-template-columns:auto 1fr auto}.rcal .mo:first-of-type{display:none}}
 dialog::backdrop{background:#0b0f14a6;backdrop-filter:blur(2px)}
 .dlg{padding:22px}
 @media(max-width:600px){dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}.dlg{padding:16px 16px 32px}}
@@ -843,7 +850,7 @@ catalog:['Каталог запчастей и машин. Карточка за
 questions:['Допущения прототипа и вопросы к руководству, на которые нужен ответ.',['Руководитель'],['Прочитать допущения','Ответить на открытые вопросы']],
 backup:['Резервные копии (в версии на Google): журнал копий, ручная копия, скачивание JSON, восстановление.',['Руководитель'],['Сделать копию сейчас','Скачать JSON','Восстановить из копии']],
 settings:['Настройки системы: пользователи и роли, права ролей по разделам, компания и НДС, наценка и посты, автозаказ, расписание резервных копий.',['Руководитель'],['Добавить сотрудника и выдать роль','Настроить, какие разделы видит роль','Изменить посты, наценку, правила автозаказа','Время и срок хранения копий']],
-reports:['Отчёты и аналитика за 4, 8 или 13 недель: расход запчастей по неделям, категориям и моделям; ремонты по маркам и машинам, простой и маржа коммерческих; поставщики (срок, вовремя, цены, претензии); запас (ABC/XYZ, оборачиваемость, неликвид); расхождения инвентаризаций.',['Руководитель','Закупщик','Мастер-приёмщик'],['Выбрать период и вкладку','Навести на столбец, чтобы увидеть значение','Выгрузить таблицу отчёта в CSV или скопировать для Excel']],
+reports:['Отчёты и аналитика за любой период: быстрые кнопки (вчера, прошлая неделя, прошлый месяц и др.) или даты «с — по» в календаре: расход запчастей по неделям, категориям и моделям; ремонты по маркам и машинам, простой и маржа коммерческих; поставщики (срок, вовремя, цены, претензии); запас (ABC/XYZ, оборачиваемость, неликвид); расхождения инвентаризаций.',['Руководитель','Закупщик','Мастер-приёмщик'],['Нажать «Вчера», «Прошлая неделя», «Прошлый месяц» или кнопку с календарём и выбрать первый и последний день','Выбрать вкладку','Навести на столбец, чтобы увидеть значение','Выгрузить таблицу отчёта в CSV или скопировать для Excel']],
  help:['Эта страница: структура системы, инструкции, статусы и ответы на вопросы.',['Все'],['Найти инструкцию поиском']]};
 const HELP_FLOW=[
 ['Ремонт: от наряда до установки',['repairs','tasks','map'],[
@@ -927,28 +934,61 @@ let ROLE=(window.__WMS_USER&&window.__WMS_USER.role)||localStorage.getItem('phin
 let showAll=!window.__WMS_GAS&&localStorage.getItem('phinist-wms-all')==='1';
 /* ---------- Отчёты и аналитика ---------- */
 const RTABS=[['cons','Расход'],['rep','Ремонты'],['sup','Поставщики'],['stock','Запас'],['inv','Инвентаризация']];
-const wkLabel=i=>{const d=new Date();d.setDate(d.getDate()-7*i);return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})};
-const inPer=d=>d&&d>=addDays(-7*(ui.rp||13));
-function hbars(rows,fmt){const mx=Math.max(1,...rows.map(r=>r.v));return `<div class="hb">${rows.map(r=>`<div class="hbr" title="${esc(r.l)}: ${esc(fmt(r.v))}${r.t?' · '+esc(r.t):''}"><span class="hbl">${esc(r.l)}</span><span class="hbt"><i style="width:${Math.max(1,r.v/mx*100)}%"></i></span><b class="num">${fmt(r.v)}</b></div>`).join('')}</div>`}
-function cols(vals,labels,fmt,title){const W=960,H=200,pad=40,n=vals.length,bw=(W-pad)/n,mx=Math.max(1,...vals);const ticks=[0,mx/2,mx];
+/* Период отчётов: даты с/по (включительно) или быстрый выбор */
+const RPRE=[['today','Сегодня'],['yest','Вчера'],['tw','Эта неделя'],['lw','Прошлая неделя'],['tm','Этот месяц'],['lm','Прошлый месяц'],['d30','30 дней'],['w13','13 недель'],['ty','С начала года']];
+const RPQUICK=['yest','lw','lm','tm','w13'];
+const pdt=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])};
+const shD=(s,n)=>{const d=pdt(s);d.setDate(d.getDate()+n);return dstr(d)};
+const dayN=(a,b)=>Math.round((pdt(b)-pdt(a))/864e5)+1;
+function presetRange(k){const T=today(),t=pdt(T),mon=shD(T,-((t.getDay()+6)%7));
+  return {today:[T,T],yest:[shD(T,-1),shD(T,-1)],tw:[mon,T],lw:[shD(mon,-7),shD(mon,-1)],tm:[T.slice(0,8)+'01',T],
+    lm:[dstr(new Date(t.getFullYear(),t.getMonth()-1,1)),dstr(new Date(t.getFullYear(),t.getMonth(),0))],d30:[shD(T,-29),T],w13:[shD(T,-90),T],ty:[T.slice(0,4)+'-01-01',T]}[k]}
+const RP=()=>{if(!ui.rper){let s=null;try{s=JSON.parse(localStorage.getItem('phinist-wms-rper'))}catch(e){}ui.rper=s&&(s.k&&s.k!=='custom'&&presetRange(s.k)||s.k==='custom'&&s.f&&s.t)?s:{k:'w13'}}
+  const r=ui.rper;if(r.k!=='custom'){const x=presetRange(r.k);return {k:r.k,f:x[0],t:x[1]}}return r};
+function setRP(r){ui.rper=r;try{localStorage.setItem('phinist-wms-rper',JSON.stringify(r))}catch(e){}closeDlg();render()}
+const fmtDY=s=>{const a=s.split('-');return `${a[2]}.${a[1]}.${a[0]}`};
+const rpLabel=r=>r.f===r.t?fmtDY(r.f):(r.f.slice(0,4)===r.t.slice(0,4)?fmtD(r.f)+' – '+fmtDY(r.t):fmtDY(r.f)+' – '+fmtDY(r.t));
+const rpName=r=>r.k==='custom'?'Свой период':(RPRE.find(x=>x[0]===r.k)||[])[1];
+/* Предыдущий период для сравнения: целый месяц сравниваем с прошлым месяцем, иначе такой же отрезок дней перед началом */
+function prevRange(r){if(r.f.slice(8)==='01'&&shD(r.t,1).slice(8)==='01'&&r.f.slice(0,7)===r.t.slice(0,7)){const x=pdt(r.f);return {f:dstr(new Date(x.getFullYear(),x.getMonth()-1,1)),t:shD(r.f,-1)}}const N=dayN(r.f,r.t);return {f:shD(r.f,-N),t:shD(r.f,-1)}}
+const inPer=d=>{if(!d)return false;const r=RP(),x=String(d).slice(0,10);return x>=r.f&&x<=r.t};
+/* Расход по датам: точные выдачи из журнала движений; остальная часть недельной истории делится поровну на дни недели */
+const HW=13,histStart=()=>shD(today(),-7*HW+1);
+function consIdx(){const T=today(),iss={};st.moves.forEach(m=>{if(m.type==='Выдача'&&m.q<0){(iss[m.p]=iss[m.p]||[]).push([m.ts.slice(0,10),-m.q])}});
+  const cache=new Map();
+  const prep=p=>{let c=cache.get(p.id);if(c)return c;const h=p.hist||[],n=h.length,mv=iss[p.id]||[],bk=[];
+    for(let k=0;k<n;k++){const bt=shD(T,-7*k),bf=shD(bt,-6);const ms=mv.filter(x=>x[0]>=bf&&x[0]<=bt);const M=ms.reduce((a,x)=>a+x[1],0);bk.push({bf,bt,R:Math.max(0,(h[n-1-k]||0)-M)/7})}
+    const hs=n?shD(T,-7*n+1):T;c={bk,mv:mv.filter(x=>x[0]>=hs)};cache.set(p.id,c);return c};
+  return (p,f,t)=>{const c=prep(p);let q=0;c.mv.forEach(x=>{if(x[0]>=f&&x[0]<=t)q+=x[1]});
+    c.bk.forEach(b=>{if(!b.R)return;const a=f>b.bf?f:b.bf,z=t<b.bt?t:b.bt;if(a<=z)q+=b.R*dayN(a,z)});return q}}
+const fq=x=>Math.abs(x-Math.round(x))<0.05?String(Math.round(x)):x.toFixed(1);
+/* Деление периода на столбцы графика: дни, недели или месяцы */
+function rpBuckets(r){const n=dayN(r.f,r.t),out=[];
+  if(n<=31){for(let d=r.f;d<=r.t;d=shD(d,1))out.push({f:d,t:d,l:fmtD(d)});return {g:'день',out}}
+  if(n<=26*7){let d=r.f;while(d<=r.t){const w=(pdt(d).getDay()+6)%7,e=shD(d,6-w);out.push({f:d,t:e<r.t?e:r.t,l:fmtD(d)});d=shD(e,1)}return {g:'неделю',out}}
+  let d=r.f;while(d<=r.t){const x=pdt(d),e=dstr(new Date(x.getFullYear(),x.getMonth()+1,0));out.push({f:d,t:e<r.t?e:r.t,l:x.toLocaleDateString('ru-RU',{month:'short',year:'2-digit'})});d=shD(e,1)}return {g:'месяц',out}}
+function hbars(rows,fmt){const mx=Math.max(1,...rows.map(r=>r.v));return `<div class="hb">${rows.map(r=>`<div class="hbr" title="${esc(r.l)}: ${esc(fmt(r.v))}${r.t?' · '+esc(r.t):''}"><span class="hbl">${esc(r.l)}</span><span class="hbt"><i style="width:${Math.max(1,r.v/mx*100)}%"></i></span><b class="num">${fmt(r.v)}</b></div>`).join('')||'<p class="mut">Нет данных за период</p>'}</div>`}
+function cols(vals,labels,fmt,title){const W=960,H=200,pad=40,n=vals.length,bw=(W-pad)/n,mx=Math.max(1,...vals);const ticks=[0,mx/2,mx],step=Math.ceil(n/16);
   return `<figure class="cf"><figcaption class="mut">${esc(title)}</figcaption><svg viewBox="0 0 ${W} ${H+24}" role="img" aria-label="${esc(title)}">${ticks.map(t=>{const y=H-t/mx*(H-10);return `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" class="gl"/><text x="${pad-4}" y="${y+4}" text-anchor="end" class="ax">${Math.round(t)}</text>`}).join('')}
-  ${vals.map((v,i)=>{const h=v/mx*(H-10),cw=Math.min(36,bw*0.55),x=pad+i*bw+(bw-cw)/2;return `<g class="cb"><rect x="${x}" y="${H-h}" width="${cw}" height="${Math.max(h,1)}" rx="4"/><rect x="${pad+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"><title>${esc(labels[i])}: ${esc(fmt(v))}</title></rect>${n<=13||i%2===0?`<text x="${x+cw/2}" y="${H+16}" text-anchor="middle" class="ax">${esc(labels[i])}</text>`:''}</g>`}).join('')}</svg></figure>`}
+  ${vals.map((v,i)=>{const h=v/mx*(H-10),cw=Math.min(36,bw*0.55),x=pad+i*bw+(bw-cw)/2;return `<g class="cb"><rect x="${x}" y="${H-h}" width="${cw}" height="${Math.max(h,1)}" rx="4"/><rect x="${pad+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"><title>${esc(labels[i])}: ${esc(fmt(v))}</title></rect>${i%step===0?`<text x="${x+cw/2}" y="${H+16}" text-anchor="middle" class="ax">${esc(labels[i])}</text>`:''}</g>`}).join('')}</svg></figure>`}
 function rtable(id,head,rows){return `<div class="scroll"><table class="stack" id="${id}"><thead><tr>${head.map(h=>`<th class="${h[1]?'num':''}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${head[i][1]?'num':''}">${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${head.length}" class="mut">Нет данных за период</td></tr>`}</tbody></table></div>`}
 
 const repCost=r=>r.lines.filter(l=>['issued','inst'].includes(l.st)&&l.p).reduce((a,l)=>a+l.q*(P(l.p)?.cost||0),0);
-const xyzOf=p=>{const h=(p.hist||[]).slice(-(ui.rp||13));const m=h.reduce((a,b)=>a+b,0)/(h.length||1);if(!m)return 'Z';const sd=Math.sqrt(h.reduce((a,b)=>a+(b-m)**2,0)/h.length);const cv=sd/m;return cv<=0.25?'X':cv<=0.5?'Y':'Z'};
-function repCons(){const N=ui.rp||13,parts=st.parts.filter(p=>!p.special);
-  const wk=Array.from({length:N},(_,i)=>parts.reduce((a,p)=>a+((p.hist||[])[(p.hist||[]).length-N+i]||0)*p.cost,0));
-  const lab=Array.from({length:N},(_,i)=>wkLabel(N-i));
-  const byCat={};parts.forEach(p=>{const q=(p.hist||[]).slice(-N).reduce((a,b)=>a+b,0);byCat[p.cat]=(byCat[p.cat]||0)+q*p.cost});
-  const byModel={};st.repairs.filter(r=>inPer(r.opened)).forEach(r=>{const k=r.model.split(' ').slice(0,2).join(' ');byModel[k]=(byModel[k]||0)+repCost(r)});
-  const top=parts.map(p=>{const q=(p.hist||[]).slice(-N).reduce((a,b)=>a+b,0);return {p,q,v:q*p.cost}}).sort((a,b)=>b.v-a.v);
-  const tot=wk.reduce((a,b)=>a+b,0),prev=wk.slice(0,Math.floor(N/2)).reduce((a,b)=>a+b,0),last=wk.slice(-Math.floor(N/2)).reduce((a,b)=>a+b,0);
-  ui.rx={name:'Расход запчастей',head:['Позиция','Артикул','Категория','Шт.','Сумма, €'],rows:top.map(x=>[x.p.name,x.p.sku,x.p.cat,x.q,x.v.toFixed(2)])};
-  return `<div class="kpis"><div class="kpi"><b>${money(tot)}</b><span>расход за ${N} нед. по закупочной цене</span></div><div class="kpi"><b>${money(tot/N)}</b><span>в среднем за неделю</span></div><div class="kpi ${last>prev*1.1?'r':''}"><b>${prev?((last/prev-1)*100>0?'+':'')+Math.round((last/prev-1)*100)+'%':'—'}</b><span>вторая половина периода к первой</span></div><div class="kpi"><b>${top.filter(x=>x.q).length}</b><span>позиций было в расходе</span></div></div>
-  <section class="pan">${cols(wk,lab,money,'Расход по неделям, € по закупочной цене')}</section>
-  <div class="grid2" style="margin-top:16px"><section class="pan"><h3 style="margin-top:0">По категориям</h3>${hbars(Object.entries(byCat).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v),money)}</section><section class="pan"><h3 style="margin-top:0">По моделям машин</h3><p class="mut" style="margin-top:-4px">Выдано в наряды за период</p>${hbars(Object.entries(byModel).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v),money)}</section></div>
-  <h3>Позиции по сумме расхода</h3>${rtable('rtbl',[['Позиция'],['Артикул'],['Категория'],['Шт.',1],['Сумма',1]],top.slice(0,30).map(x=>[`<a href="#" data-a="part" data-v="${esc(x.p.id)}">${esc(x.p.name)}</a>`,esc(x.p.sku),esc(x.p.cat),x.q,money(x.v)]))}`}
+/* XYZ по неделям периода (если период короче 4 недель, берём последние 13 недель) */
+const xyzOf=p=>{const r=RP(),T=today();let h=(p.hist||[]);if(dayN(r.f,r.t)>=28){const n=h.length;h=h.filter((v,i)=>{const bt=shD(T,-7*(n-1-i)),bf=shD(bt,-6);return bf<=r.t&&bt>=r.f})}const m=h.reduce((a,b)=>a+b,0)/(h.length||1);if(!m)return 'Z';const sd=Math.sqrt(h.reduce((a,b)=>a+(b-m)**2,0)/h.length);const cv=sd/m;return cv<=0.25?'X':cv<=0.5?'Y':'Z'};
+function repCons(){const r=RP(),N=dayN(r.f,r.t),cq=consIdx(),parts=st.parts.filter(p=>!p.special);
+  const B=rpBuckets(r),wk=B.out.map(b=>parts.reduce((a,p)=>a+cq(p,b.f,b.t)*p.cost,0)),lab=B.out.map(b=>b.l);
+  const top=parts.map(p=>{const q=cq(p,r.f,r.t);return {p,q,v:q*p.cost}}).sort((a,b)=>b.v-a.v);
+  const byCat={};top.forEach(x=>{byCat[x.p.cat]=(byCat[x.p.cat]||0)+x.v});
+  const byModel={};st.repairs.filter(x=>inPer(x.opened)).forEach(x=>{const k=x.model.split(' ').slice(0,2).join(' ');byModel[k]=(byModel[k]||0)+repCost(x)});
+  const pr=prevRange(r),pf=pr.f,pt=pr.t,tot=top.reduce((a,x)=>a+x.v,0),prev=pf>=histStart()?parts.reduce((a,p)=>a+cq(p,pf,pt)*p.cost,0):null;
+  const avgW=N>=14,avg=avgW?tot/N*7:tot/N;
+  const est=N<28||r.f<histStart();
+  ui.rx={name:'Расход запчастей',head:['Позиция','Артикул','Категория','Шт.','Сумма, €'],rows:top.map(x=>[x.p.name,x.p.sku,x.p.cat,fq(x.q),x.v.toFixed(2)])};
+  return `<div class="kpis"><div class="kpi"><b>${money(tot)}</b><span>расход за ${N===1?'день':N+' дн.'} по закупочной цене</span></div>${N>1?`<div class="kpi"><b>${money(avg)}</b><span>в среднем за ${avgW?'неделю':'день'}</span></div>`:''}<div class="kpi ${prev&&tot>prev*1.1?'r':''}"><b>${prev?((tot/prev-1)*100>0?'+':'')+Math.round((tot/prev-1)*100)+'%':'—'}</b><span>к предыдущему периоду (${esc(rpLabel({f:pf,t:pt}))})</span></div><div class="kpi"><b>${top.filter(x=>x.q>0.05).length}</b><span>позиций было в расходе</span></div></div>
+  <section class="pan">${cols(wk,lab,money,'Расход по '+(B.g==='день'?'дням':B.g==='неделю'?'неделям':'месяцам')+', € по закупочной цене')}${est?`<p class="mut" style="margin:6px 0 0;font-size:13px">Выдачи из журнала учтены точно по дням. Старая история расхода хранится по неделям, поэтому за такие дни берётся седьмая часть недели${r.f<histStart()?`; история есть с ${fmtDY(histStart())}`:''}.</p>`:''}</section>
+  <div class="grid2" style="margin-top:16px"><section class="pan"><h3 style="margin-top:0">По категориям</h3>${hbars(Object.entries(byCat).filter(x=>x[1]>0).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v),money)}</section><section class="pan"><h3 style="margin-top:0">По моделям машин</h3><p class="mut" style="margin-top:-4px">Выдано в наряды, открытые за период</p>${hbars(Object.entries(byModel).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v),money)}</section></div>
+  <h3>Позиции по сумме расхода</h3>${rtable('rtbl',[['Позиция'],['Артикул'],['Категория'],['Шт.',1],['Сумма',1]],top.filter(x=>x.q>0.05).slice(0,30).map(x=>[`<a href="#" data-a="part" data-v="${esc(x.p.id)}">${esc(x.p.name)}</a>`,esc(x.p.sku),esc(x.p.cat),fq(x.q),money(x.v)]))}`}
 function repRep(){const rs=st.repairs.filter(r=>inPer(r.opened)),done=rs.filter(r=>r.status==='Готово');
   const byBrand={};rs.forEach(r=>{const b=String(r.model||'').split(' ')[0]||'—';byBrand[b]=byBrand[b]||{n:0,v:0};byBrand[b].n++;byBrand[b].v+=repCost(r)});
   const byCar={};rs.forEach(r=>{byCar[r.plate]=byCar[r.plate]||{n:0,v:0,m:r.model};byCar[r.plate].n++;byCar[r.plate].v+=repCost(r)});
@@ -969,25 +1009,45 @@ function repSup(){const rows=st.sups.map(s=>{const os=st.pos.filter(o=>o.sup===s
   <div class="grid2"><section class="pan"><h3 style="margin-top:0">Закупки по поставщикам</h3>${hbars(rows.map(r=>({l:r.s.name,v:r.sum,t:r.n+' заказов'})),money)}</section><section class="pan"><h3 style="margin-top:0">Поставки вовремя, %</h3>${hbars(rows.filter(r=>r.on!==null).map(r=>({l:r.s.name,v:r.on})),v=>Math.round(v)+'%')}</section></div>
   <h3>Сводка по поставщикам</h3>${rtable('rtbl',[['Поставщик'],['Заказов',1],['Сумма',1],['Срок факт / договор',1],['Вовремя',1],['Цена к карточке',1],['Претензий',1]],rows.map(r=>[`<a href="#" data-a="sup" data-v="${esc(r.s.id)}">${esc(r.s.name)}</a>`,r.n,money(r.sum),(r.lt===null?'—':r.lt.toFixed(1))+' / '+r.s.lead,r.on===null?'—':`<span class="b ${r.on<85?'r':r.on<95?'a':'s'}">${Math.round(r.on)}%</span>`,(r.dev>0?'+':'')+r.dev.toFixed(1)+'%',r.cl]))}
   <p class="mut">«Цена к карточке»: насколько цена в заказах отличалась от закупочной цены в карточке запчасти. Плюс значит дороже.</p>`}
-function repStock(){const N=ui.rp||13,abc=abcOf(st.parts),parts=st.parts.filter(p=>!p.special);
-  const rows=parts.map(p=>{const q=(p.hist||[]).slice(-N).reduce((a,b)=>a+b,0),val=p.qty*p.cost,turn=val?q*p.cost*(52/N)/val:null,days=rate(p)?Math.round(p.qty/rate(p)):null;return {p,q,val,turn,days,a:abc[p.id]||'C',x:xyzOf(p)}});
+function repStock(){const r0=RP(),N=dayN(r0.f,r0.t),cq=consIdx(),abc=abcOf(st.parts),parts=st.parts.filter(p=>!p.special);
+  const rows=parts.map(p=>{const q=cq(p,r0.f,r0.t),val=p.qty*p.cost,turn=val?q*p.cost*(365/N)/val:null,days=rate(p)?Math.round(p.qty/rate(p)):null;return {p,q,val,turn,days,a:abc[p.id]||'C',x:xyzOf(p)}});
   const dead=rows.filter(r=>r.p.qty>0&&!(r.p.hist||[]).slice(-8).some(Boolean));const over=rows.filter(r=>r.days!==null&&r.days>90);
   const mat={};rows.forEach(r=>{const k=r.a+r.x;mat[k]=(mat[k]||0)+1});const tot=rows.reduce((a,r)=>a+r.val,0),cons=rows.reduce((a,r)=>a+r.q*r.p.cost,0);
-  ui.rx={name:'Запас',head:['Позиция','Артикул','ABC','XYZ','Остаток','Сумма, €','Расход за период','Оборачиваемость, раз/год','Хватит, дн.'],rows:rows.map(r=>[r.p.name,r.p.sku,r.a,r.x,r.p.qty,r.val.toFixed(2),r.q,r.turn===null?'':r.turn.toFixed(1),r.days??''])};
-  return `<div class="kpis"><div class="kpi"><b>${money(tot)}</b><span>запас по закупочной цене</span></div><div class="kpi"><b>${tot?(cons*(52/N)/tot).toFixed(1):'—'}</b><span>оборачиваемость, раз в год</span></div><div class="kpi ${dead.length?'r':''}"><b>${dead.length}</b><span>неликвид: нет расхода 8 недель (${money(dead.reduce((a,r)=>a+r.val,0))})</span></div><div class="kpi"><b>${over.length}</b><span>позиций с запасом больше 90 дней</span></div></div>
+  ui.rx={name:'Запас',head:['Позиция','Артикул','ABC','XYZ','Остаток','Сумма, €','Расход за период','Оборачиваемость, раз/год','Хватит, дн.'],rows:rows.map(r=>[r.p.name,r.p.sku,r.a,r.x,r.p.qty,r.val.toFixed(2),fq(r.q),r.turn===null?'':r.turn.toFixed(1),r.days??''])};
+  return `<div class="kpis"><div class="kpi"><b>${money(tot)}</b><span>запас по закупочной цене</span></div><div class="kpi"><b>${tot?(cons*(365/N)/tot).toFixed(1):'—'}</b><span>оборачиваемость, раз в год</span></div><div class="kpi ${dead.length?'r':''}"><b>${dead.length}</b><span>неликвид: нет расхода 8 недель (${money(dead.reduce((a,r)=>a+r.val,0))})</span></div><div class="kpi"><b>${over.length}</b><span>позиций с запасом больше 90 дней</span></div></div>
   <div class="grid2"><section class="pan"><h3 style="margin-top:0">Матрица ABC / XYZ</h3><p class="mut" style="margin-top:-4px">ABC: доля в расходе (A даёт 80%). XYZ: стабильность спроса по неделям (X ровный, Z случайный).</p><table class="abc"><thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody>${['A','B','C'].map(a=>`<tr><th>${a}</th>${['X','Y','Z'].map(x=>`<td style="--k:${(mat[a+x]||0)/Math.max(1,...Object.values(mat))};${(mat[a+x]||0)/Math.max(1,...Object.values(mat))>0.55?'color:#fff':''}" title="${a}${x}: ${mat[a+x]||0} поз.">${mat[a+x]||0}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="mut">AX и AY держим всегда в наличии, CZ кандидаты на «под заказ».</p></section>
   <section class="pan"><h3 style="margin-top:0">Деньги в запасе по категориям</h3>${hbars(Object.entries(rows.reduce((m,r)=>(m[r.p.cat]=(m[r.p.cat]||0)+r.val,m),{})).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v),money)}</section></div>
   <h3>Позиции</h3>${rtable('rtbl',[['Позиция'],['ABC/XYZ'],['Остаток',1],['Сумма',1],['Оборот, раз/год',1],['Хватит, дн.',1]],rows.sort((a,b)=>b.val-a.val).map(r=>[`<a href="#" data-a="part" data-v="${esc(r.p.id)}">${esc(r.p.name)}</a>${dead.includes(r)?' <span class="b r">неликвид</span>':''}`,r.a+r.x,r.p.qty,money(r.val),r.turn===null?'—':r.turn.toFixed(1),r.days??'—']))}`}
-function repInv(){const cs=(st.counts||[]).filter(c=>c.status==='Проведена');const ls=cs.flatMap(c=>c.lines.map(l=>({c,l,p:P(l.p)}))).filter(x=>x.p&&x.l.fact!==null&&x.l.fact!==undefined);
+function repInv(){const cs=(st.counts||[]).filter(c=>c.status==='Проведена'&&inPer(c.date));const ls=cs.flatMap(c=>c.lines.map(l=>({c,l,p:P(l.p)}))).filter(x=>x.p&&x.l.fact!==null&&x.l.fact!==undefined);
   const diff=ls.filter(x=>x.l.fact!==x.l.exp);const money0=diff.reduce((a,x)=>a+(x.l.fact-x.l.exp)*x.p.cost,0);
   ui.rx={name:'Инвентаризации',head:['Пересчёт','Дата','Позиция','Учёт','Факт','Разница','Сумма, €'],rows:diff.map(x=>[x.c.id,x.c.date,x.p.name,x.l.exp,x.l.fact,x.l.fact-x.l.exp,((x.l.fact-x.l.exp)*x.p.cost).toFixed(2)])};
   return `<div class="kpis"><div class="kpi"><b>${cs.length}</b><span>проведено пересчётов</span></div><div class="kpi"><b>${ls.length}</b><span>строк проверено</span></div><div class="kpi ${diff.length?'r':''}"><b>${ls.length?Math.round((1-diff.length/ls.length)*100)+'%':'—'}</b><span>точность учёта, ${diff.length} расхождений</span></div><div class="kpi ${money0<0?'r':''}"><b>${money(money0)}</b><span>итог расхождений</span></div></div>
-  <h3>Расхождения</h3>${rtable('rtbl',[['Пересчёт'],['Дата'],['Позиция'],['Учёт',1],['Факт',1],['Разница',1],['Сумма',1]],diff.map(x=>[esc(x.c.id),esc(x.c.date),esc(x.p.name),x.l.exp,x.l.fact,`<span class="b ${x.l.fact<x.l.exp?'r':'a'}">${x.l.fact-x.l.exp>0?'+':''}${x.l.fact-x.l.exp}</span>`,money((x.l.fact-x.l.exp)*x.p.cost)]))}<p class="mut">Новые пересчёты создаются в разделе <a href="#inventory">«Инвентаризация»</a>.</p>`}
-function vReports(){const t=ui.rt||'cons';const body={cons:repCons,rep:repRep,sup:repSup,stock:repStock,inv:repInv}[t]();
-  return `<div class="top"><h2>Отчёты и аналитика</h2><div class="row"><label class="row" style="gap:6px">Период<select id="rper">${[4,8,13].map(n=>`<option value="${n}" ${(ui.rp||13)===n?'selected':''}>${n} недель</option>`).join('')}</select></label><button class="sm" data-a="repExport" data-v="csv">Выгрузить CSV</button><button class="sm" data-a="repExport" data-v="tsv">Копировать для Excel</button></div></div>
+  <h3>Расхождения</h3>${rtable('rtbl',[['Пересчёт'],['Дата'],['Позиция'],['Учёт',1],['Факт',1],['Разница',1],['Сумма',1]],diff.map(x=>[esc(x.c.id),esc(x.c.date),esc(x.p.name),x.l.exp,x.l.fact,`<span class="b ${x.l.fact<x.l.exp?'r':'a'}">${x.l.fact-x.l.exp>0?'+':''}${x.l.fact-x.l.exp}</span>`,money((x.l.fact-x.l.exp)*x.p.cost)]))}${cs.length?'':'<p class="mut">За выбранный период пересчётов не было.</p>'}<p class="mut">Новые пересчёты создаются в разделе <a href="#inventory">«Инвентаризация»</a>.</p>`}
+function vReports(){const t=ui.rt||'cons';const body={cons:repCons,rep:repRep,sup:repSup,stock:repStock,inv:repInv}[t]();const r=RP();
+  return `<div class="top"><h2>Отчёты и аналитика</h2><div class="row"><button class="sm" data-a="repExport" data-v="csv">Выгрузить CSV</button><button class="sm" data-a="repExport" data-v="tsv">Копировать для Excel</button></div></div>
+  <div class="rper scroll"><button class="sm rpcal" data-a="rpOpen" title="Выбрать период в календаре"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>${esc(rpName(r))}</b> · ${esc(rpLabel(r))}</span></button>${RPQUICK.map(k=>`<button class="sm ${r.k===k?'pri':''}" data-a="rpSet" data-v="${k}">${esc(RPRE.find(x=>x[0]===k)[1])}</button>`).join('')}</div>
   <div class="ctabs scroll" role="tablist">${RTABS.map(([k,n])=>`<button class="sm ${k===t?'pri':''}" role="tab" aria-selected="${k===t}" data-a="repTab" data-v="${k}">${n}</button>`).join('')}</div>${body}`}
-document.addEventListener('change',e=>{if(e.target.id==='rper'){ui.rp=+e.target.value;render()}});
+/* Окно выбора периода: быстрые кнопки + календарь на два месяца */
+const MONS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+function rpMonth(y,m){const d=ui.rpd,T=today(),hs=histStart(),first=new Date(y,m,1),off=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();let c='';
+  for(let i=0;i<off;i++)c+='<span></span>';
+  for(let i=1;i<=days;i++){const s=dstr(new Date(y,m,i)),e=d.t||d.f,fut=s>T,cls=[s===d.f?'s':'',s===e?'e':'',d.f&&s>d.f&&s<e?'in':'',s===T?'td':'',s<hs?'old':''].join(' ').trim();
+    c+=fut?`<span class="x">${i}</span>`:`<button type="button" class="${cls}" data-a="rpDay" data-v="${s}" aria-label="${fmtDY(s)}">${i}</button>`}
+  return `<div class="mo"><b>${MONS[m]} ${y}</b><div class="cg">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(w=>`<i>${w}</i>`).join('')}${c}</div></div>`}
+function rpDlg(){const d=ui.rpd,v=pdt(d.v+'-01'),l=new Date(v.getFullYear(),v.getMonth()-1,1),T=today();
+  openDlg(`<h2>Период отчётов</h2><div class="rpw"><div class="rpre">${RPRE.map(([k,n])=>{const x=presetRange(k);return `<button type="button" class="sm ${d.k===k?'pri':''}" data-a="rpSet" data-v="${k}"><span>${esc(n)}</span><small>${esc(rpLabel({f:x[0],t:x[1]}))}</small></button>`}).join('')}</div>
+  <div><div class="rcal"><button type="button" class="sm nav" data-a="rpNav" data-v="-1" aria-label="Раньше">‹</button>${rpMonth(l.getFullYear(),l.getMonth())}${rpMonth(v.getFullYear(),v.getMonth())}<button type="button" class="sm nav" data-a="rpNav" data-v="1" aria-label="Позже" ${d.v>=T.slice(0,7)?'disabled':''}>›</button></div>
+  <p class="mut" style="margin:8px 0 10px;font-size:13px">${d.t?'Нажмите день, чтобы выбрать новое начало.':'Теперь нажмите последний день периода.'}</p>
+  <div class="form"><label>С даты<input type="date" id="rpF" value="${d.f||''}" max="${T}"></label><label>По дату<input type="date" id="rpT" value="${d.t||''}" max="${T}"></label></div></div></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" data-a="rpClose">Отмена</button><button type="button" class="pri" data-a="rpApply" ${d.f?'':'disabled'}>Показать ${d.f?esc(rpLabel({f:d.f,t:d.t||d.f})):''}</button></div>`)}
+document.addEventListener('change',e=>{const id=e.target.id;if((id==='rpF'||id==='rpT')&&ui.rpd&&e.target.value){const d=ui.rpd;if(id==='rpF')d.f=e.target.value;else d.t=e.target.value;if(!d.t)d.t=d.f;if(!d.f)d.f=d.t;if(d.f>d.t)[d.f,d.t]=[d.t,d.f];d.k='custom';d.v=(id==='rpF'?d.f:d.t).slice(0,7);rpDlg()}});
 Object.assign(LA,{repTab:v=>{ui.rt=v;render()},
+  rpSet:k=>setRP({k}),
+  rpOpen:()=>{const r=RP();ui.rpd={k:r.k,f:r.f,t:r.t,v:r.t.slice(0,7)};rpDlg()},
+  rpClose:()=>closeDlg(),
+  rpNav:v=>{const d=ui.rpd,x=pdt(d.v+'-01');x.setMonth(x.getMonth()+(+v));d.v=dstr(x).slice(0,7);rpDlg()},
+  rpDay:s=>{const d=ui.rpd;if(d.t||!d.f){d.f=s;d.t=null}else{if(s<d.f){d.t=d.f;d.f=s}else d.t=s}d.k='custom';rpDlg()},
+  rpApply:()=>{const d=ui.rpd;if(!d||!d.f)return;const t=d.t||d.f;const pk=RPRE.find(([k])=>{const x=presetRange(k);return x[0]===d.f&&x[1]===t});setRP(pk?{k:pk[0]}:{k:'custom',f:d.f,t})},
   repExport:v=>{const x=ui.rx;if(!x)return;const sep=v==='csv'?';':'\t',q=c=>{const s=String(c??'');return v==='csv'&&/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};const txt=[x.head,...x.rows].map(r=>r.map(q).join(sep)).join('\n');
     if(v==='csv'){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv'}));a.download=`phinist-${x.name}-${today()}.csv`;document.body.appendChild(a);a.click();a.remove()}catch(e){}}
     (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(v==='csv'?`CSV «${x.name}»: ${x.rows.length} строк, скачан и скопирован`:`Скопировано ${x.rows.length} строк, вставьте в Excel или Google Таблицу`),()=>toast(v==='csv'?'CSV скачан':'Не удалось скопировать'))}});
