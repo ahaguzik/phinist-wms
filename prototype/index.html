@@ -134,6 +134,26 @@ button.big{width:100%;min-height:56px;font-size:16px;margin-top:8px;border-radiu
 .sticky{position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line);margin-top:8px}
 @media(max-width:760px){.sticky{bottom:calc(64px + env(safe-area-inset-bottom))}}
 .phl{display:inline-flex;align-items:center;gap:6px;color:var(--sl)}.phl input{max-width:180px;min-height:auto;font-size:14px;border:0;padding:0;background:none}
+/* --- Камера, фото, счета --- */
+#camdlg{width:min(720px,100vw);background:#0b0f14;color:#fff}
+.cam{display:flex;flex-direction:column;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));min-height:min(680px,100dvh)}
+.camt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:17px}
+.camv{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:52dvh}
+.camv [hidden],#camframe[hidden]{display:none!important}.camv video,.camv img{width:100%;height:100%;object-fit:cover;display:block}.camv img{object-fit:contain}
+#camframe{position:absolute;inset:22% 10%;border:3px solid var(--brand);border-radius:14px;box-shadow:0 0 0 999px #0005;pointer-events:none}
+#camhint{font-size:15px;min-height:22px;color:#cfd6dd}#camhint.ok{color:#7ee2a8}
+.camres{display:grid;gap:8px;max-height:44dvh;overflow:auto}.camres .mcard{margin:0}.camread{font-size:13px;color:#aab4be}
+.cambar{display:flex;gap:8px;flex-wrap:wrap}.cambar>*{flex:1 1 140px}.cam>.cambar{margin-top:auto}
+button.shoot{background:var(--brand);border-color:var(--brand);color:#111;min-height:56px;font-size:17px}
+label.fbtn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+label.fbtn.pri{background:light-dark(#111,var(--brand));border-color:light-dark(#111,var(--brand));color:light-dark(#fff,#111)}label.fbtn input{display:none}
+.phs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.phw{position:relative;display:inline-block}
+.ph{width:72px;height:72px;border-radius:10px;object-fit:cover;background:var(--pan);border:1px solid var(--line);display:block}.ph.lg{width:128px;height:128px}.ph.sm{width:44px;height:44px;border-radius:8px;flex:none}
+.phx{position:absolute;top:-8px;right:-8px;min-height:26px;width:26px;padding:0;border-radius:50%;font-size:15px}
+.camb{flex:none;width:56px;min-height:56px;padding:0;border-radius:14px;display:flex;align-items:center;justify-content:center}.camb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+tr.flash td{animation:flash 1.6s ease-out}@keyframes flash{0%{background:color-mix(in srgb,var(--brand) 55%,transparent)}100%{background:transparent}}
+.ivraw{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--pan);padding:8px;border-radius:8px;max-height:200px;overflow:auto}
+#toast{top:auto;right:auto;margin:0;border:0;overflow:visible}
 /* --- Карта, каталог, этикетки, журнал, задачи --- */
 svg.map{width:100%;min-width:640px;height:auto;display:block}.map .t1{font:700 17px Inter,system-ui,sans-serif;fill:var(--ink)}.map .t2{font:700 14px Inter,system-ui,sans-serif}.map .t3{font:13px Inter,system-ui,sans-serif;fill:var(--mut)}.map .hit{cursor:pointer}.map .hit:hover rect:first-child{stroke:var(--brand);stroke-width:3}
 .ctabs{display:flex;gap:4px;margin-bottom:14px;padding:4px;background:var(--pan);border-radius:10px;width:max-content;max-width:100%}.ctabs button{flex:none;border:0;background:none;min-height:34px}.ctabs button.pri{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
@@ -185,7 +205,8 @@ table.abc{width:auto;border-collapse:separate;border-spacing:4px}table.abc th{ba
 <main id="main"></main></div></div>
 <nav id="bnav" aria-label="Быстрые разделы"></nav><div id="scrim" data-a="sheetClose"></div><div id="sheet" role="dialog" aria-label="Все разделы"></div>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
-<div id="toast" role="status"></div>
+<dialog id="camdlg" aria-label="Камера"><div class="cam"><div class="camt"><span id="camt">Камера</span><button class="sm" data-a="camClose">Закрыть</button></div><div class="camv"><video id="camv" playsinline muted autoplay></video><img id="camimg" alt="Снимок" hidden><div id="camframe"></div></div><div id="camhint" role="status"></div><div class="camres" id="camres"></div><div class="cambar" id="cammain"><button class="shoot" id="camshoot" data-a="camShoot">Снять</button><label class="fbtn">Из файла<input type="file" accept="image/jpeg,image/png,image/heic,image/webp" id="camfile"></label></div></div></dialog>
+<div id="toast" role="status" popover="manual"></div>
 <script>
 window.__wmsBoot=function(){
 const CUR='€';
@@ -379,7 +400,7 @@ function act(label,fn){undo.push(JSON.stringify(st));if(undo.length>40)undo.shif
   if(before&&st.cfg&&st.cfg.auto){const n=suggest().filter(x=>!before.has(x.p.id));n.forEach(x=>addToDraft(x.p.id,x.q));if(n.length)autoMsg=` Автозаказ: ${n.map(x=>x.p.name).join(', ')} добавлено в черновик на согласование.`}
   syncTasks();save();render();toast(label,true)}
 let tt;
-function toast(msg,canUndo){if(!msg)return;msg+=autoMsg;autoMsg='';const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${canUndo&&undo.length?'<button data-a="undo">Отменить</button>':''}`;t.style.display='flex';clearTimeout(tt);tt=setTimeout(()=>{t.style.display='none'},6000)}
+function toast(msg,canUndo){if(!msg)return;msg+=autoMsg;autoMsg='';const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${canUndo&&undo.length?'<button data-a="undo">Отменить</button>':''}`;t.style.display='flex';try{if(t.showPopover){if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}}catch(e){}clearTimeout(tt);tt=setTimeout(()=>{t.style.display='none';try{t.hidePopover()}catch(e){}},6000)}
 function openDlg(html){$('#dlgBody').innerHTML=html;const d=$('#dlg');if(!d.open)d.showModal()}
 function closeDlg(){const d=$('#dlg');if(d.open)d.close()}
 function go(r){if(location.hash.slice(1)===r)render();else location.hash=r}
@@ -507,7 +528,8 @@ function vReceiving(){
   const o=list.find(x=>x.id===ui.rcv)||list[0];ui.rcv=o.id;
   return `<h2>Приёмка от поставщиков</h2><div class="split"><div class="list">${list.map(x=>`<button class="item ${x===o?'on':''}" data-a="selRcv" data-v="${esc(x.id)}"><b>${esc(x.id)}</b> · ${esc(Sup(x.sup).name)}<div class="mut">ожидается ${fmtD(x.eta)} ${poBadge(x)}</div></button>`).join('')}</div>
   <form data-a="receive"><div class="pan" style="margin-bottom:12px"><b>${esc(o.id)}</b> · ${esc(Sup(o.sup).name)} · ожидалась ${fmtD(o.eta)}<div class="mut">Введите фактически принятое количество. Недопоставка остаётся открытой в заказе.</div></div>
-  <table class="stack"><thead><tr><th>Позиция</th><th class="num">Заказано</th><th class="num">Принято ранее</th><th>Принять сейчас</th><th>Брак</th><th>В ячейку</th></tr></thead><tbody>${o.lines.map((l,i)=>{const p=P(l.p),rem=Math.max(0,l.q-l.rcv);return `<tr><td><b>${esc(p.name)}</b><div class="mut">${esc(p.sku)}</div></td><td class="num">${l.q}</td><td class="num">${l.rcv}</td><td><input class="ri" data-i="${i}" type="number" min="0" max="${rem}" value="${rem}" style="width:96px" aria-label="Принять" ${rem?'':'disabled'}></td><td><input class="rd" data-i="${i}" type="number" min="0" value="0" style="width:84px" aria-label="Брак" ${rem?'':'disabled'}></td><td>${esc(lcell(l))}${l.rep?`<div class="mut">под ремонт ${esc(l.rep)}</div>`:''}</td></tr>`}).join('')}</tbody></table>
+  <div class="row" style="margin-bottom:12px"><button type="button" data-a="rCam">Распознать деталь камерой</button><button type="button" data-a="invUp" data-v="${esc(o.id)}">Загрузить счёт поставщика</button><span class="mut">Штрихкод или номер на этикетке: система найдёт строку поставки.</span></div>
+  <table class="stack"><thead><tr><th>Позиция</th><th class="num">Заказано</th><th class="num">Принято ранее</th><th>Принять сейчас</th><th>Брак</th><th>В ячейку</th></tr></thead><tbody>${o.lines.map((l,i)=>{const p=P(l.p),rem=Math.max(0,l.q-l.rcv);return `<tr id="rr${i}"><td><span class="row" style="gap:10px;flex-wrap:nowrap">${pPh(p)[0]?phImg(pPh(p)[0],'sm'):`<button type="button" class="sm" data-a="pPhoto" data-v="${esc(p.id)}" title="У детали нет фото">+ фото</button>`}<span><b>${esc(p.name)}</b><div class="mut">${esc(p.sku)}</div></span></span></td><td class="num">${l.q}</td><td class="num">${l.rcv}</td><td><input class="ri" data-i="${i}" type="number" min="0" max="${rem}" value="${rem}" style="width:96px" aria-label="Принять" ${rem?'':'disabled'}></td><td><input class="rd" data-i="${i}" type="number" min="0" value="0" style="width:84px" aria-label="Брак" ${rem?'':'disabled'}></td><td>${esc(lcell(l))}${l.rep?`<div class="mut">под ремонт ${esc(l.rep)}</div>`:''}</td></tr>`}).join('')}</tbody></table>
   <label style="margin-top:14px">Номер накладной и замечания<input id="rnote" placeholder="Например: ТН-4471, коробка помята"></label>
   <div class="row" style="margin-top:14px"><button class="pri">Провести приёмку</button><span class="mut">Брак не приходуется и уходит в претензию поставщику.</span></div></form></div>`;
 }
@@ -561,7 +583,7 @@ function respDiff(r){const o=st.pos.find(x=>x.id===r.po);return r.lines.map(x=>{
   const dq=l&&x.q!==l.q,dp=l&&x.price!==l.price,miss=!l&&r.type!=='Котировка';
   return `<tr><td>${esc(p?p.name:x.sku)}<div class="mut">${esc(x.sku)}</div></td><td class="num">${l?l.q:'—'} → <b ${dq?'style="color:var(--red)"':''}>${x.q}</b></td><td class="num">${l?money(l.price):p?money(p.cost):'—'} → <b ${dp?'style="color:var(--red)"':''}>${money(x.price)}</b></td><td>${miss?'<span class="b r">нет в заказе</span>':dq||dp?'<span class="b a">изменено</span>':'<span class="b">совпадает</span>'}</td></tr>`}).join('')}
 function vInbox(){const nw=st.responses.filter(r=>r.st==='new'),old=st.responses.filter(r=>r.st!=='new').slice().reverse();
-  return `<div class="top"><h2>Ответы поставщиков</h2><div class="row"><button data-a="sync">Проверить таблицу сейчас</button><button data-a="csv">Загрузить CSV</button><button data-a="openForm">Форма поставщика</button></div></div>
+  return `<div class="top"><h2>Ответы поставщиков</h2><div class="row"><button data-a="sync">Проверить таблицу сейчас</button><button data-a="invUp">Счёт из файла</button><button data-a="csv">Загрузить CSV</button><button data-a="openForm">Форма поставщика</button></div></div>
   <p class="mut">Поставщики отвечают через форму, ответы пишутся в таблицу. Система забирает их каждые 15 минут. Последняя проверка: ${esc(st.cfg.sync)}. Документы не нужны: только данные.</p>
   ${nw.length?nw.map(r=>`<div class="pan" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><span><span class="b s">${esc(r.type)}</span> <b>${esc(r.po)}</b> · ${esc(Sup(r.sup).name)}</span><span class="mut">${fmtD(r.ts)} ${esc(r.ts.slice(11))}</span></div>
     <p class="mut" style="margin:6px 0">${r.eta?(r.type==='Отгрузка'?'Доставка ':'Срок поставки ')+fmtD(r.eta)+' · ':''}${r.doc?'документ '+esc(r.doc)+' · ':''}${esc(r.comment)}</p>
@@ -601,17 +623,17 @@ function vMobile(){const m=ui.m;const list=inbound().sort((a,b)=>a.eta.localeCom
     <h3>Разложите по ячейкам</h3>${m.res.put.map(x=>`<div class="mcard"><div class="cellbig">${esc(x.cell)}</div><div>${esc(x.name)} · <b>${x.q} шт.</b></div></div>`).join('')}${(st.labels||[]).filter(x=>!x.done).length?`<p class="pan">В очереди печати ${(st.labels||[]).filter(x=>!x.done).reduce((a,x)=>a+x.q,0)} этикеток для позиций без штрихкода производителя. <a href="#labels">Открыть очередь</a></p>`:''}<button class="pri big" data-a="mList">К списку поставок</button></div>`;
   if(m.step==='list'||!o)return `<div class="mob">${bar}<h2>Ожидаемые поставки</h2>${list.map(x=>`<button class="mcard mbtn" data-a="mPo" data-v="${esc(x.id)}"><b>${esc(Sup(x.sup).name)}</b><div>${esc(x.id)} · ${x.lines.length} поз. · ${x.lines.reduce((a,l)=>a+Math.max(0,l.q-l.rcv),0)} шт.</div><div>${poBadge(x)} <span class="mut">ожидается ${fmtD(x.eta)}</span></div></button>`).join('')||'<p class="mut">Поставок нет.</p>'}<p class="demo">Откройте эту вкладку на телефоне: экран рассчитан на работу одной рукой у ворот склада.</p></div>`;
   const tot=o.lines.reduce((a,l)=>a+Math.max(0,l.q-l.rcv),0),got=o.lines.reduce((a,l,i)=>a+(m.acc[i]||0),0);
-  if(m.step==='confirm'){const issues=o.lines.map((l,i)=>{const rem=Math.max(0,l.q-l.rcv),a=m.acc[i]||0,b=m.bad[i]||0,p=P(l.p);return {p,rem,a,b,ph:m.photo[i]||0}}).filter(x=>x.rem);
+  if(m.step==='confirm'){const issues=o.lines.map((l,i)=>{const rem=Math.max(0,l.q-l.rcv),a=m.acc[i]||0,b=m.bad[i]||0,p=P(l.p);return {p,rem,a,b,ph:(m.photo[i]||[]).length}}).filter(x=>x.rem);
     return `<div class="mob">${bar}<h2>Проверка перед проведением</h2>${issues.map(x=>`<div class="mcard"><b>${esc(x.p.name)}</b><div>Принято ${x.a} из ${x.rem}${x.a<x.rem?` <span class="b r">недостача ${x.rem-x.a}</span>`:''}${x.a>x.rem?` <span class="b a">излишек ${x.a-x.rem}</span>`:''}${x.b?` <span class="b r">брак ${x.b}</span>`:''}${x.ph?` <span class="b">фото ${x.ph}</span>`:''}</div></div>`).join('')}
     <label>Номер накладной<input id="mdoc" value="${esc(m.doc)}" placeholder="ТН-4471"></label>
     <div class="sticky"><button class="pri big" data-a="mPost">Провести приёмку</button><button class="big" data-a="mBack">Назад к пересчёту</button></div></div>`}
   return `<div class="mob">${bar}<button class="sm" data-a="mList">← Все поставки</button><h2 style="margin-top:10px">${esc(Sup(o.sup).name)}</h2><p class="mut" style="margin-top:-6px">${esc(o.id)} · ожидалась ${fmtD(o.eta)}</p>
-  <input id="scan" class="scan" placeholder="Сканируйте штрихкод или введите артикул" autocomplete="off" aria-label="Скан">
+  <div class="row" style="flex-wrap:nowrap;gap:8px"><input id="scan" class="scan" placeholder="Сканируйте штрихкод или введите артикул" autocomplete="off" aria-label="Скан"><button class="camb pri" data-a="mCam" aria-label="Камера: штрихкод или фото детали" title="Камера">${CAMSVG}</button></div>
   <p class="demo">Принимается любой номер: наш артикул, OEM, EAN с упаковки. Попробуйте ${esc((pIds(P(o.lines[0].p)).find(x=>x.t==='EAN')||pIds(P(o.lines[0].p))[0]).v)} и Enter.</p>
-  ${m.unknown?`<div class="mcard" style="border-color:var(--red)"><b>Неизвестный штрихкод ${esc(m.unknown)}</b><div class="mut">Привяжите его к позиции, и дальше он будет узнаваться сам:</div>${o.lines.map((l,i)=>`<button class="sm" style="margin:6px 6px 0 0" data-a="mBind" data-v="${i}">${esc(P(l.p).name)}</button>`).join('')}<button class="sm" style="margin-top:6px" data-a="mUnk">Отмена</button></div>`:''}
-  ${o.lines.map((l,i)=>{const p=P(l.p),rem=Math.max(0,l.q-l.rcv),a=m.acc[i]||0,b=m.bad[i]||0;if(!rem)return '';return `<div class="mcard ${a>=rem?'full':''}"><div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="cellbig">${esc(lcell(l))}</span></div><div class="mut">${l.rep?'Под ремонт '+esc(l.rep)+', не на хранение · ':''}${esc(p.sku)}${p.oem?' · OEM '+esc(p.oem):''} · ожидается ${rem} шт.</div>
+  ${m.unknown?`<div class="mcard" style="border-color:var(--red)"><b>Неизвестный штрихкод ${esc(m.unknown)}</b><div class="mut">Привяжите его к позиции, и дальше он будет узнаваться сам:</div>${o.lines.map((l,i)=>`<button class="sm" style="margin:6px 6px 0 0" data-a="mBind" data-v="${i}">${esc(P(l.p).name)}</button>`).join('')}<div class="row" style="margin-top:6px"><button class="sm" data-a="mNewPart">Новая позиция в каталог</button><button class="sm" data-a="mUnk">Отмена</button></div></div>`:''}
+  ${o.lines.map((l,i)=>{const p=P(l.p),rem=Math.max(0,l.q-l.rcv),a=m.acc[i]||0,b=m.bad[i]||0;if(!rem)return '';return `<div class="mcard ${a>=rem?'full':''}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="row" style="gap:10px;flex-wrap:nowrap">${pPh(p)[0]?phImg(pPh(p)[0],'sm'):`<button class="sm" data-a="pPhoto" data-v="${esc(p.id)}" title="У детали нет фото">+ фото</button>`}<b>${esc(p.name)}</b></span><span class="cellbig">${esc(lcell(l))}</span></div><div class="mut">${l.rep?'Под ремонт '+esc(l.rep)+', не на хранение · ':''}${esc(p.sku)}${p.oem?' · OEM '+esc(p.oem):''} · ожидается ${rem} шт.</div>
     <div class="row" style="justify-content:space-between;margin-top:8px"><div class="cnt"><button data-a="mMinus" data-v="${i}" aria-label="Минус">−</button><b>${a}</b><button data-a="mPlus" data-v="${i}" aria-label="Плюс">+</button></div><button class="sm" data-a="mFill" data-v="${i}">Всё ${rem}</button></div>
-    <div class="row" style="margin-top:8px"><span class="mut">Брак:</span><div class="cnt sm"><button data-a="mBadM" data-v="${i}" aria-label="Минус брак">−</button><b>${b}</b><button data-a="mBadP" data-v="${i}" aria-label="Плюс брак">+</button></div>${b?`<label class="phl">Фото брака<input type="file" accept="image/*" capture="environment" class="mph" data-i="${i}"></label>${m.photo[i]?`<span class="b">фото ${m.photo[i]}</span>`:''}`:''}</div></div>`}).join('')}
+    <div class="row" style="margin-top:8px"><span class="mut">Брак:</span><div class="cnt sm"><button data-a="mBadM" data-v="${i}" aria-label="Минус брак">−</button><b>${b}</b><button data-a="mBadP" data-v="${i}" aria-label="Плюс брак">+</button></div>${b?`<button class="sm" data-a="mBadPh" data-v="${i}">Фото брака</button>${(m.photo[i]||[]).length?`<span class="b">фото ${m.photo[i].length}</span>`:''}`:''}</div></div>`}).join('')}
   <div class="sticky"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span>Принято <b>${got}</b> из ${tot}</span><button class="sm" data-a="mAll">Принять всё по заказу</button></div><button class="pri big" data-a="mFinish">Завершить пересчёт</button></div></div>`}
 
 /* ---------- Поставщики ---------- */
@@ -624,7 +646,7 @@ function vSuppliers(){
 /* ---------- Каталог ---------- */
 function vCatalog(){
   const tabs=[['parts','Запчасти'],['kits','Комплекты'],['cars','Машины парка'],['models','Модели']];
-  return `<div class="top"><h2>Каталог</h2>${ui.cv==='parts'?'<button class="pri" data-a="newPart">Новая запчасть</button>':ui.cv==='cars'?'<button class="pri" data-a="newCar">Добавить машину</button>':''}</div>
+  return `<div class="top"><h2>Каталог</h2>${ui.cv==='parts'?'<div class="row"><button data-a="catCam">Найти по фото</button><button class="pri" data-a="newPart">Новая запчасть</button></div>':ui.cv==='cars'?'<button class="pri" data-a="newCar">Добавить машину</button>':''}</div>
   <div class="row" style="margin-bottom:14px">${tabs.map(([k,t])=>`<button class="${ui.cv===k?'pri':''}" data-a="cv" data-v="${k}">${t}</button>`).join('')}</div>
   ${ui.cv==='parts'?catParts():ui.cv==='kits'?catKits():ui.cv==='cars'?catCars():catModels()}`;
 }
@@ -831,7 +853,7 @@ map:['Схема ремзоны: 8 постов (4 напротив 4), скла
 stock:['Остатки по позициям: на полке, в резерве, доступно, в пути, расход и на сколько дней хватит.',['Кладовщик','Закупщик','Мастер-приёмщик'],['Искать по названию и любому номеру','Фильтр «только дефицит»','Открыть карточку запчасти','Завести новую позицию']],
 warehouses:['Виртуальные склады: те же полки, разложенные по смыслу (основной, резерв под ремонты, зона выдачи, брак, в пути, комплекты).',['Руководитель','Кладовщик'],['Сколько и на какую сумму в каждом виртуальном складе']],
 receiving:['Приёмка поставок на компьютере: сверка с заказом, брак с фото и претензия, размещение по ячейкам.',['Приёмщик','Кладовщик'],['Выбрать ожидаемую поставку','Внести принятое и брак','Провести приёмку, создать претензию поставщику']],
-mobile:['Мобильный АРМ приёмщика для работы у ворот одной рукой: скан штрихкода, крупные кнопки, счётчики.',['Приёмщик'],['Выбрать поставку','Сканировать штрихкод или ввести номер','Привязать неизвестный штрихкод к позиции','Провести приёмку и отправить на размещение']],
+mobile:['Мобильный АРМ приёмщика для работы у ворот одной рукой: скан штрихкода камерой телефона или сканером, распознавание номера на этикетке по фото, крупные кнопки, счётчики.',['Приёмщик'],['Выбрать поставку','Нажать кнопку камеры и навести на штрихкод или снять этикетку','Привязать неизвестный штрихкод к позиции','Провести приёмку и отправить на размещение']],
 inventory:['Инвентаризация: слепой пересчёт по ячейкам или классам ABC, циклический график (A каждые 7 дней, B 30, C 90).',['Кладовщик','Руководитель'],['Создать пересчёт','Внести факт, увидеть расхождения','Провести с корректировкой остатков']],
 labels:['Очередь этикеток: свои там, где нет штрихкода производителя, под ремонт и на ячейки. Печать на термопринтер (ZPL).',['Кладовщик','Приёмщик'],['Добавить в очередь','Распечатать или скопировать ZPL','Отметить напечатанные']],
 log:['Журнал всех движений: приход зелёным, выдача красным. Фильтры по типу, периоду, позиции и основанию, выбор колонок, выгрузка.',['Руководитель','Кладовщик','Закупщик'],['Отфильтровать движения','Настроить колонки','Скопировать CSV или таблицу для Excel']],
@@ -1099,9 +1121,10 @@ A.selPo=v=>{ui.po=v;render()};
 A.reset=()=>act('Демо-данные восстановлены',()=>{st=seed()});
 
 const IDT=['OEM','OEM, заменён','OES','Аналог','EAN','Артикул поставщика','Свой штрихкод'];
-A.part=id=>{const p=P(id);if(!p)return;pIds(p);const ms=st.moves.filter(m=>m.p===id).slice(-6).reverse();const abc=abcOf(st.parts);
+A.part=id=>{const p=P(id);if(!p)return;pIds(p);ui.cardId=id;const ms=st.moves.filter(m=>m.p===id).slice(-6).reverse();const abc=abcOf(st.parts);
   const cmp=(p.comp||[]).map(c=>{const m=c.m==='*'?{brand:'Все',model:'модели'}:c.m?Mod(c.m):{brand:'',model:c.model};return `<tr><td><b>${esc(m.brand+' '+m.model)}</b></td><td>${esc(c.years||'—')}</td><td>${esc(c.engine||'—')}</td><td>${esc(c.pos||'—')}</td><td class="mut">${esc(c.note||'')}</td></tr>`}).join('');
   openDlg(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(p.name)}</h2>${badge(p)}</div><p class="mut">${esc(p.sku)} · ${esc(p.cat)} · тип работ ${esc(WT[p.cat]||'—')} · класс ${abc[p.id]||'—'}</p>
+  <div class="phs" style="margin:4px 0 12px">${pPh(p).map(x=>`<a href="${esc(phUrl(x))}" target="_blank" rel="noopener">${phImg(x,'lg')}</a>`).join('')}<button class="sm" data-a="pPhoto" data-v="${esc(id)}">${pPh(p).length?'Добавить фото':'Нет фото: сфотографировать'}</button></div>
   <div class="kpis" style="margin:8px 0 14px"><div class="kpi"><b>${p.qty}</b><span>на полке</span></div><div class="kpi"><b>${reserved(id)}</b><span>в резерве</span></div><div class="kpi ${avail(p)<rop(p)&&!p.special?'r':''}"><b>${avail(p)}</b><span>доступно</span></div><div class="kpi"><b>${onOrder(id)}</b><span>в пути</span></div></div>
   <div class="ctabs scroll">${[['ids','Идентификация'],['comp','Совместимость'],['attr','Характеристики'],['buy','Закупка'],['store','Хранение и этикетка'],['hist','Движения']].map(([k,t])=>`<button class="sm ${ui.ct===k?'pri':''}" data-a="ct" data-v="${k}|${esc(id)}">${t}</button>`).join('')}</div>
   ${ui.ct==='comp'?`<div class="scroll"><table><thead><tr><th>Модель</th><th>Годы</th><th>Двигатель</th><th>Положение</th><th>Примечание</th></tr></thead><tbody>${cmp||'<tr><td colspan="5">Не указана</td></tr>'}</tbody></table></div>
@@ -1134,21 +1157,24 @@ A.mainSup=v=>{const[id,sup]=v.split('|');const p=P(id),o=p.offers.find(x=>x.sup=
 A.inv=f=>{const id=f.dataset.v,p=P(id),v=Math.max(0,parseInt(f.querySelector('#inv').value)||0),d=v-p.qty;closeDlg();if(!d){toast('Расхождений нет');return}
   act(`Инвентаризация: ${p.name}, ${d>0?'+':''}${d}`,()=>{p.qty=v;mv('Инвентаризация',id,d,'Пересчёт ячейки '+p.cell)})};
 A.toPo=id=>{const p=P(id);const k=p.pack||1,q=Math.max(k,Math.ceil((tgt(p)-avail(p)-onOrder(id)-inDraft(id))/k)*k);closeDlg();let po;act(`${p.name}: ${q} шт. в черновик заказа`,()=>{po=addToDraft(id,q)});ui.po=po;go('orders')};
-function partForm(p){const v=k=>esc(p?p[k]:'');const ms=p?st.models.filter(m=>fitsM(p,m)).map(m=>m.id):[];const all=p&&p.fits==='Все модели';
-  openDlg(`<h2>${p?'Карточка запчасти':'Новая запчасть'}</h2><form data-a="savePart" data-v="${p?esc(p.id):''}" class="form">
+function partForm(p,pre){const v=k=>esc(p?p[k]:'');pre=pre||{};ui.pf={id:p?p.id:'',isNew:!p,photos:p?pPh(p).slice():[],busy:0,ean:'',err:'',hint:''};const ms=p?st.models.filter(m=>fitsM(p,m)).map(m=>m.id):[];const all=p&&p.fits==='Все модели';
+  openDlg(`<h2>${p?'Карточка запчасти':'Новая запчасть'}</h2><form data-a="savePart" data-v="${p?esc(p.id):''}" class="form"><div class="wide" id="pfph">${pfBox()}</div>
   <label class="wide">Наименование<input name="name" required value="${v('name')}"></label><label>Артикул склада<input name="sku" required value="${v('sku')}"></label><label>OEM номер<input name="oem" value="${v('oem')}"></label>
   <label class="wide">Аналоги (бренд и артикул через точку с запятой)<input name="analogs" value="${v('analogs')}" placeholder="MANN W 68/3; Bosch 0 451 103 316"></label>
   <div class="wide"><div class="mut" style="font-weight:600;margin-bottom:4px">Подходит к моделям</div><div class="row"><label class="chk"><input type="checkbox" name="all" ${all?'checked':''}> Все модели</label>${st.models.map(m=>`<label class="chk"><input type="checkbox" name="m" value="${m.id}" ${ms.includes(m.id)&&!all?'checked':''}> ${esc(m.model)}</label>`).join('')}</div></div>
   <label>Категория<input name="cat" value="${p?v('cat'):'Расходники'}"></label><label>Ед. изм.<input name="unit" value="${p?v('unit'):'шт'}"></label><label>Ячейка<input name="cell" value="${v('cell')}" placeholder="A-04-1"></label>
   <label>Поставщик<select name="sup">${st.sups.map(s=>`<option value="${s.id}" ${p&&p.sup===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label><label>Цена, €<input name="cost" type="number" min="0" step="0.01" value="${p?p.cost:10}"></label>
   <label>Мин. (если нет истории расхода)<input name="min" type="number" min="0" value="${p?p.min:2}"></label><label>Упаковка, шт<input name="pack" type="number" min="1" value="${p?p.pack||1:1}"></label><label>Макс. (если нет истории)<input name="max" type="number" min="1" value="${p?p.max:6}"></label>
-  <div class="row wide"><button class="pri">Сохранить</button><button type="button" data-a="close">Отмена</button></div></form>`)}
+  <div class="row wide"><button class="pri">Сохранить</button><button type="button" data-a="close">Отмена</button></div></form>`);
+  if(pre.shot)pfAddShot(pre.shot,pre.rec);else if(pre.rec)pfHints(pre.rec)}
 A.newPart=()=>partForm(null);
 A.editPart=id=>partForm(P(id));
-A.savePart=f=>{const fd=new FormData(f),d=Object.fromEntries(fd),ms=fd.getAll('m'),id=f.dataset.v;closeDlg();
+A.savePart=f=>{const fd=new FormData(f),d=Object.fromEntries(fd),ms=fd.getAll('m'),id=f.dataset.v,pf=ui.pf||{photos:[]};
+  if(pf.busy){pf.err='Подождите, фото ещё загружается.';pfRedraw();return}if(!id&&!pf.photos.length){pf.err='Для новой позиции нужно фото. Нажмите «Сфотографировать».';pfRedraw();$('#pfph').scrollIntoView({block:'center'});return}
+  if(!id&&findById(d.sku)){pf.err='Артикул '+d.sku+' уже есть у позиции «'+findById(d.sku).name+'».';pfRedraw();return}closeDlg();
   const fits=d.all?'Все модели':ms.map(x=>Mod(x).model).join(', ')||'—';
-  const vals={sku:d.sku,name:d.name,oem:d.oem||'',analogs:d.analogs||'',cat:d.cat||'Прочее',unit:d.unit||'шт',fits,cell:d.cell||'—',min:+d.min||0,max:Math.max(+d.max||1,+d.min||0),cost:+d.cost||0,sup:d.sup,pack:Math.max(1,+d.pack||1)};
-  if(id){act(`Карточка обновлена: ${d.name}`,()=>{const p=P(id);Object.assign(p,vals);const own=pIds(p).find(x=>x.t==='Наш артикул');if(own)own.v=vals.sku;if(vals.oem&&!p.ids.some(x=>x.t==='OEM'))p.ids.push({t:'OEM',b:brandOf(p.fits),v:vals.oem,g:'Оригинал'})})}else act(`Добавлена запчасть ${d.name}`,()=>{{const np={id:'P'+Date.now(),qty:0,hist:[],...vals};buildMeta(np);st.parts.push(np)}})};
+  const vals={photos:pf.photos.slice(),sku:d.sku,name:d.name,oem:d.oem||'',analogs:d.analogs||'',cat:d.cat||'Прочее',unit:d.unit||'шт',fits,cell:d.cell||'—',min:+d.min||0,max:Math.max(+d.max||1,+d.min||0),cost:+d.cost||0,sup:d.sup,pack:Math.max(1,+d.pack||1)};
+  if(id){act(`Карточка обновлена: ${d.name}`,()=>{const p=P(id);Object.assign(p,vals);const own=pIds(p).find(x=>x.t==='Наш артикул');if(own)own.v=vals.sku;if(vals.oem&&!p.ids.some(x=>x.t==='OEM'))p.ids.push({t:'OEM',b:brandOf(p.fits),v:vals.oem,g:'Оригинал'})})}else act(`Добавлена запчасть ${d.name}`,()=>{{const np={id:'P'+Date.now(),qty:0,hist:[],lastCount:today(),...vals};newMeta(np,pf.ean);st.parts.push(np)}})};
 A.cv=v=>{ui.cv=v;render()};
 A.moreCars=()=>{ui.carN+=50;$('#cartbl').innerHTML=catCarsTable()};
 A.modelParts=v=>{ui.cv='parts';ui.cm=v;ui.cq='';render()};
@@ -1201,11 +1227,11 @@ A.lunres=i=>{const r=cur(),l=r.lines[+i],p=P(l.p);act(`Резерв снят: ${
 A.lret=i=>{const r=cur(),l=r.lines[+i],p=P(l.p);act(`Возврат на склад: ${p.name}, ${l.q} шт.`,()=>{p.qty+=l.q;mv('Возврат',p.id,l.q,`${r.id} · ${r.plate}`);r.lines.splice(+i,1)})};
 A.orderShort=()=>{const r=cur();const ids=new Set();act('',()=>{r.lines.filter(l=>l.st==='wait'&&!l.po).forEach(l=>{l.po=addToDraft(l.p,l.q);ids.add(l.po)})});toast(`Добавлено в черновики: ${[...ids].join(', ')}. Отправьте их на вкладке «Заказы поставщикам».`,true)};
 
-function receiveInto(o,acc,bad,note){const res={total:0,def:0,hits:new Set(),put:[]};
+function receiveInto(o,acc,bad,note,phs){const res={total:0,def:0,hits:new Set(),put:[]};
   o.lines.forEach((l,i)=>{const rem=Math.max(0,l.q-l.rcv),a=Math.min(rem,Math.max(0,acc[i]|0)),b=Math.max(0,bad[i]|0),p=P(l.p);
     if(a){p.qty+=a;l.rcv+=a;res.total+=a;mv('Приход',p.id,a,`${o.id} · ${Sup(o.sup).name}${l.rep?' · под '+l.rep:''}`);res.hits.add(p.id);res.put.push({name:p.name,cell:lcell(l)+(l.rep?' (выдать сегодня)':''),q:a});
       if(l.rep){const r=st.repairs.find(x=>x.id===l.rep);const rl=r&&r.lines.find(x=>x.p===p.id&&x.st==='ordered');if(rl){rl.st='issue';rl.zoneSince=today()}}}
-    if(b){(o.claims=o.claims||[]).push({p:p.id,q:b,date:today()});res.def+=b}});
+    if(b){(o.claims=o.claims||[]).push(Object.assign({p:p.id,q:b,date:today()},phs&&phs[i]&&phs[i].length?{photos:phs[i]}:{}));res.def+=b}});
   if(note)(o.notes=o.notes||[]).push(`${fmtD(today())}: ${note}`);
   if(o.lines.every(l=>l.rcv>=l.q))o.status='Получен';else if(o.lines.some(l=>l.rcv>0))o.status='Частично';
   o.lines.forEach(l=>{const p=P(l.p);const got=res.put.find(x=>x.name===p.name);if(!got||!st.labels)return;if(l.rep)st.labels.push({id:'LB'+(st.lbseq++),kind:'Под ремонт',p:p.id,q:got.q,rep:l.rep,why:`приход ${o.id}, под наряд`,done:false});else if(p.label==='Своя')st.labels.push({id:'LB'+(st.lbseq++),kind:'Позиция',p:p.id,q:got.q,why:`нет штрихкода производителя, приход ${o.id}`,done:false})});
@@ -1277,9 +1303,9 @@ A.mFill=i=>{const l=mo().lines[+i];ui.m.acc[i]=Math.max(0,l.q-l.rcv);render()};
 A.mAll=()=>{mo().lines.forEach((l,i)=>{ui.m.acc[i]=Math.max(0,l.q-l.rcv)});render()};
 A.mFinish=()=>{ui.m.step='confirm';render();window.scrollTo(0,0)};
 A.mBack=()=>{ui.m.doc=($('#mdoc')||{}).value||'';ui.m.step='po';render()};
-A.mPost=()=>{const o=mo(),m=ui.m;const doc=$('#mdoc').value.trim();const extra=o.lines.map((l,i)=>{const rem=Math.max(0,l.q-l.rcv),a=m.acc[i]||0;return a>rem?`излишек ${P(l.p).name} ${a-rem} шт.`:''}).filter(Boolean);const ph=Object.values(m.photo).reduce((a,b)=>a+b,0);
+A.mPost=()=>{const o=mo(),m=ui.m;const doc=$('#mdoc').value.trim();const extra=o.lines.map((l,i)=>{const rem=Math.max(0,l.q-l.rcv),a=m.acc[i]||0;return a>rem?`излишек ${P(l.p).name} ${a-rem} шт.`:''}).filter(Boolean);const ph=Object.values(m.photo).reduce((a,b)=>a+(b||[]).length,0);
   const note=[doc&&'накладная '+doc,...extra,ph&&`фото брака: ${ph}`].filter(Boolean).join(', ')+(doc||extra.length||ph?' (мобильная приёмка)':'');let res;
-  act('',()=>{res=receiveInto(o,m.acc,m.bad,note)});ui.m={step:'done',po:o.id,acc:{},bad:{},photo:{},doc:'',res:{total:res.total,def:res.def,put:res.put,wait:waitingFor(res.hits)}};render();toast(`Приёмка ${o.id} проведена`,true);window.scrollTo(0,0)};
+  act('',()=>{res=receiveInto(o,m.acc,m.bad,note,m.photo)});ui.m={step:'done',po:o.id,acc:{},bad:{},photo:{},doc:'',res:{total:res.total,def:res.def,put:res.put,wait:waitingFor(res.hits)}};render();toast(`Приёмка ${o.id} проведена`,true);window.scrollTo(0,0)};
 A.zone=v=>{ui.zone=v;render()};
 A.lblDone=id=>{const x=st.labels.find(l=>l.id===id);act('Отмечено напечатанным',()=>{x.done=today()})};
 A.lblDel=id=>{act('Этикетка убрана из очереди',()=>{st.labels=st.labels.filter(l=>l.id!==id)})};
@@ -1319,12 +1345,203 @@ A.invCancel=()=>{act('Инвентаризация отменена',()=>{st.cou
 A.invPost=()=>{const s=st.counts.find(x=>x.status==='В работе');let n=0,v=0;act('',()=>{s.lines.forEach(l=>{l.fact=+l.fact;const p=P(l.p),d=l.fact-l.exp;if(d){p.qty+=d;n++;v+=d*p.cost;mv('Инвентаризация',p.id,d,s.id)}p.lastCount=today()});s.status='Проведена'});toast(`${s.id} проведена: расхождений ${n}${v?', итог '+money(v):''}`,true)};
 A.copyPo=()=>{const t=$('#potxt').textContent;navigator.clipboard.writeText(t).then(()=>toast('Текст заказа скопирован'),()=>toast('Не удалось скопировать, выделите текст вручную'))};
 
+/* ---------- Камера, распознавание деталей и фото ---------- */
+const LIB={zx:'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js',ts:'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js',pdf:'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs',pdfw:'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs'},libP={};
+function loadJs(u){return libP[u]=libP[u]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.async=true;s.onload=ok;s.onerror=()=>{delete libP[u];s.remove();no(new Error('Не загрузился модуль распознавания, проверьте интернет'))};document.head.appendChild(s)})}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let bdNative=null;
+async function nativeBD(){if(bdNative!==null)return bdNative;bdNative=false;try{if('BarcodeDetector' in window){const f=await BarcodeDetector.getSupportedFormats();if(f.includes('ean_13'))bdNative=new BarcodeDetector({formats:f.filter(x=>['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code','data_matrix'].includes(x))})}}catch(e){bdNative=false}return bdNative}
+async function readCodes(cv){const n=await nativeBD();if(n){try{return (await n.detect(cv)).map(x=>x.rawValue).filter(Boolean)}catch(e){}}
+  await loadJs(LIB.zx);if(!readCodes.ready){readCodes.ready=1;ZXingWASM.prepareZXingModule({overrides:{locateFile:(f,pre)=>f.endsWith('.wasm')?LIB.zx.replace('iife/reader/index.js','reader/')+f:pre+f}})}const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height);
+  const r=await ZXingWASM.readBarcodes(d,{tryHarder:true,maxNumberOfSymbols:4,formats:['EAN13','EAN8','UPCA','UPCE','Code128','Code39','ITF','QRCode','DataMatrix']});
+  return r.filter(x=>x.isValid&&x.text).map(x=>x.text)}
+let ocrW=null,ocrProg=null;
+async function readText(cv,prog){ocrProg=prog||null;await loadJs(LIB.ts);
+  if(!ocrW)ocrW=Tesseract.createWorker('eng',1,{logger:m=>{if(ocrProg&&m.status==='recognizing text')ocrProg(Math.round(m.progress*100))}}).catch(e=>{ocrW=null;throw new Error('Распознавание текста не запустилось: '+(e&&e.message||e))});
+  const w=await ocrW;const r=await w.recognize(cv);return (r&&r.data&&r.data.text)||''}
+const loose=s=>nrm(s).replace(/O/g,'0').replace(/[IL]/g,'1');
+function lev1(a,b){if(a===b)return true;const la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return false;let i=0,j=0,d=0;while(i<la&&j<lb){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(la>lb)i++;else if(lb>la)j++;else{i++;j++}}return d+(la-i)+(lb-j)<=1}
+function textTokens(t){const w=String(t||'').toUpperCase().split(/[^0-9A-ZА-ЯЁ.\-/]+/).filter(Boolean),out=new Set();
+  for(let i=0;i<w.length;i++)for(let k=1;k<=4&&i+k<=w.length;k++){const g=w.slice(i,i+k);if(k>1&&g.some(x=>!/\d/.test(x)&&x.length>2))break;const s=nrm(g.join(''));if(s.length>=4&&s.length<=20&&/\d/.test(s))out.add(s)}return [...out]}
+function idIndex(){const idx=[];st.parts.forEach(p=>pIds(p).forEach(x=>{const n=nrm(x.v);if(n.length>=4)idx.push([n,loose(x.v),p,x])}));return idx}
+/* Ищет детали в каталоге по штрихкодам и тексту с этикетки. pool: id позиций, которые ждём (строки поставки), им приоритет. */
+function matchParts(codes,text,pool,idx){const hits=new Map(),add=(p,s,why)=>{if(pool&&pool.includes(p.id))s+=5;const h=hits.get(p.id);if(!h||h.s<s)hits.set(p.id,{p,s,why})};idx=idx||idIndex();
+  (codes||[]).forEach(c=>{const n=nrm(c);idx.forEach(([v,,p])=>{if(v===n)add(p,100,'штрихкод '+c)})});
+  if(text){const toks=textTokens(text).map(loose),full=loose(text);
+    idx.forEach(([v,lv,p,x])=>{if(toks.includes(lv))add(p,90,x.t+' '+x.v);else if(lv.length>=6&&full.includes(lv))add(p,80,x.t+' '+x.v);else if(lv.length>=6&&toks.some(t=>lev1(t,lv)))add(p,60,'похоже на '+x.t+' '+x.v)});
+    const ws=new Set(String(text).toLowerCase().split(/[^a-zа-яё0-9]+/).filter(w=>w.length>=4));
+    if(ws.size)st.parts.forEach(p=>{const m=[...new Set((p.name+' '+(p.analogs||'')).toLowerCase().split(/[^a-zа-яё0-9]+/))].filter(w=>w.length>=4&&ws.has(w));if(m.length>=2)add(p,30+5*m.length,'слова: '+m.join(', '))})}
+  return [...hits.values()].sort((a,b)=>b.s-a.s).slice(0,6)}
+
+/* Кадр и фото */
+function frameCanvas(src,max){const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height,k=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
+function shotFrom(src){const big=frameCanvas(src,1600);return {cv:big,data:big.toDataURL('image/jpeg',0.82),thumb:frameCanvas(big,360).toDataURL('image/jpeg',0.7)}}
+async function fileImg(f){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();return im}finally{setTimeout(()=>URL.revokeObjectURL(u),2000)}}
+const fileB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(new Error('Файл не прочитался'));r.readAsDataURL(f)});
+const pPh=p=>p&&Array.isArray(p.photos)?p.photos:[];
+const phSrc=x=>x.src||'https://drive.google.com/thumbnail?id='+encodeURIComponent(x.id)+'&sz=w800';
+const phUrl=x=>x.src||'https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';
+const phData={};
+window.__phFix=async im=>{const id=im.dataset.ph;if(!id||im.dataset.fx||!window.__WMS_GAS)return;im.dataset.fx='1';
+  try{phData[id]=phData[id]||window.__wmsCall('api_photoGet',id).then(b=>'data:image/jpeg;base64,'+b);im.src=await phData[id]}catch(e){delete phData[id];im.alt='фото недоступно'}};
+const phImg=(x,cls)=>`<img class="ph ${cls||''}" loading="lazy" alt="Фото детали" src="${esc(phSrc(x))}" data-ph="${esc(x.id)}" onerror="__phFix(this)">`;
+async function upPhoto(sh,kind){if(!window.__WMS_GAS)return {id:'L'+Date.now(),src:sh.thumb,at:stamp()};
+  const r=await window.__wmsCall('api_photoUpload',sh.data.split(',')[1],kind||'');return {id:r.id,at:stamp(),by:(window.__WMS_USER||{}).email||''}}
+async function attachPhoto(pid,sh){const p=P(pid);if(!p)return;toast('Загружаю фото…');
+  try{const x=await upPhoto(sh,'Запчасть '+p.sku);act('Фото добавлено в карточку: '+p.name,()=>{const q=P(pid);q.photos=[...pPh(q),x]});if($('#dlg').open&&ui.cardId===pid)A.part(pid)}
+  catch(e){toast('Фото не сохранилось: '+e.message)}}
+
+/* Окно камеры */
+const CAM={};let camSeq=0;
+function camHint(t,ok){const h=$('#camhint');if(h){h.textContent=t;h.classList.toggle('ok',!!ok)}}
+function camView(v){CAM.view=v;$('#camv').hidden=v!=='live';$('#camimg').hidden=v!=='shot';$('#camframe').hidden=v!=='live'||CAM.mode!=='scan';$('#cammain').style.display=v==='live'?'':'none'}
+function camOpen(o){camStop();Object.keys(CAM).forEach(k=>delete CAM[k]);Object.assign(CAM,o,{seq:++camSeq,last:'',lastAt:0});
+  $('#camt').textContent=o.title||'Камера';$('#camres').innerHTML='';$('#camshoot').textContent=o.mode==='scan'?'Снять и распознать':'Снять';
+  camView('live');camHint(o.mode==='scan'?'Наведите на штрихкод: деталь засчитается сама. Следующую штуку: уберите камеру и наведите снова. Нет штрихкода, нажмите «Снять и распознать», система прочтёт номер на этикетке.':'Снимите деталь целиком, чтобы была видна маркировка.');
+  const d=$('#camdlg');if(!d.open)d.showModal();camStart()}
+async function camStart(){const v=$('#camv'),seq=CAM.seq;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camHint('Камера в этом браузере недоступна. Нажмите «Из файла» и сфотографируйте.');return}
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    if(seq!==CAM.seq||!$('#camdlg').open){s.getTracks().forEach(t=>t.stop());return}
+    CAM.stream=s;v.srcObject=s;await v.play().catch(()=>{});try{await s.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+    if(CAM.mode==='scan')camLoop(seq)}
+  catch(e){camHint(e&&e.name==='NotAllowedError'?'Нет доступа к камере. Разрешите камеру для этого сайта в настройках браузера или нажмите «Из файла».':'Камера не включилась. Нажмите «Из файла», чтобы сфотографировать.')}}
+function camStop(){if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null}const v=$('#camv');if(v)v.srcObject=null;CAM.seq=++camSeq}
+function camClose(){camStop();const d=$('#camdlg');if(d&&d.open)d.close()}
+async function camLoop(seq){if(CAM.looping)return;CAM.looping=true;const v=$('#camv');
+  try{while(seq===CAM.seq&&CAM.stream&&CAM.view==='live'){
+    if(v.readyState>=2&&v.videoWidth){try{const c=await readCodes(frameCanvas(v,1280));if(c.length&&seq===CAM.seq&&CAM.view==='live')camCode(c[0])}catch(e){camHint(e.message);await sleep(1500)}}
+    await sleep(250)}}finally{CAM.looping=false}}
+function camCode(c){const now=Date.now(),seen=c===CAM.last&&now-CAM.lastAt<1500;CAM.last=c;CAM.lastAt=now;if(seen)return;if(navigator.vibrate)navigator.vibrate(60);
+  const r=CAM.onCode?CAM.onCode(c):null;if(!r)return;if(r.close){camClose();return}if(r.msg)camHint(r.msg,!r.warn);
+  if(r.unknown&&CAM.onNew){CAM.code=c;$('#camres').innerHTML=`<div class="cambar"><button data-a="camNewCode">Новая позиция со штрихкодом ${esc(c)}</button></div>`}}
+async function camGot(sh){CAM.shot=sh;$('#camimg').src=sh.data;camView('shot');
+  if(CAM.mode==='photo'){camHint('Фото готово. Видно деталь и маркировку?');$('#camres').innerHTML='<div class="cambar"><button class="shoot" data-a="camUse">Использовать фото</button><button data-a="camRetake">Переснять</button></div>';return}
+  const seq=CAM.seq;camHint('Ищу штрихкод…');$('#camres').innerHTML='';let codes=[],text='';
+  try{codes=await readCodes(sh.cv)}catch(e){}if(seq!==CAM.seq)return;
+  let res=matchParts(codes,'',CAM.pool);
+  if(!res.length){camHint('Читаю текст на этикетке…');try{text=await readText(sh.cv,p=>{if(seq===CAM.seq)camHint('Читаю текст на этикетке: '+p+'%')})}catch(e){camHint(e.message)}if(seq!==CAM.seq)return;res=matchParts(codes,text,CAM.pool)}
+  CAM.rec={codes,text,toks:textTokens(text)};CAM.res=res;const r=CAM.rec;
+  camHint(res.length?'Выберите деталь:':'В каталоге не нашлось. Переснимите ближе к этикетке или создайте новую позицию.',res.length>0);
+  $('#camres').innerHTML=res.map((h,i)=>`<button class="mcard mbtn" data-a="camPick" data-v="${i}"><span class="row" style="gap:10px;flex-wrap:nowrap">${pPh(h.p)[0]?phImg(pPh(h.p)[0],'sm'):''}<span><b>${esc(h.p.name)}</b>${CAM.pool&&CAM.pool.includes(h.p.id)?' <span class="b s">в этой поставке</span>':''}<span class="mut" style="display:block">${esc(h.p.sku)} · ${esc(h.why)}</span></span></span></button>`).join('')
+    +(r.codes.length||r.toks.length?`<div class="camread">Прочитано: ${esc([...r.codes.map(c=>'штрихкод '+c),...r.toks.slice(0,8)].join(', '))}</div>`:'')
+    +`<div class="cambar">${CAM.onNew?'<button data-a="camNew">Новая позиция с этим фото</button>':''}<button data-a="camRetake">Переснять</button></div>`}
+A.camShoot=()=>{const v=$('#camv');if(!CAM.stream||!v.videoWidth){$('#camfile').click();return}camGot(shotFrom(v))};
+A.camPick=i=>{const h=CAM.res[+i],sh=CAM.shot,cb=CAM.onPick;camClose();if(cb)cb(h.p,sh)};
+A.camNew=()=>{const sh=CAM.shot,rec=CAM.rec,cb=CAM.onNew;camClose();if(cb)cb(sh,rec)};
+A.camNewCode=()=>{const c=CAM.code,cb=CAM.onNew;camClose();if(cb)cb(null,{codes:[c],text:'',toks:[]})};
+A.camUse=()=>{const sh=CAM.shot,cb=CAM.onPhoto;camClose();if(cb)cb(sh)};
+A.camRetake=()=>{CAM.shot=null;$('#camres').innerHTML='';camView('live');camHint(CAM.mode==='scan'?'Наведите на штрихкод или этикетку.':'Снимите деталь целиком.');if(CAM.mode==='scan'&&CAM.stream)camLoop(CAM.seq)};
+A.camClose=()=>camClose();
+async function camFile(f){if(!f)return;try{const im=await fileImg(f);camGot(shotFrom(im))}catch(e){camHint('Не удалось открыть изображение. Попробуйте другое фото.')}}
+
+/* Фото в форме запчасти (для новой позиции обязательно) */
+function pfBox(){const f=ui.pf||{photos:[]};return `<div class="mut" style="font-weight:600;margin-bottom:6px">Фото детали ${f.isNew?'<span class="b r">обязательно</span>':''}</div>
+  <div class="phs">${f.photos.map((x,i)=>`<span class="phw">${phImg(x)}<button type="button" class="phx" data-a="pfDel" data-v="${i}" aria-label="Убрать фото">×</button></span>`).join('')}${f.busy?'<span class="mut">Загружаю фото…</span>':''}<button type="button" data-a="pfShoot">${f.photos.length?'Ещё фото':'Сфотографировать'}</button></div>
+  ${f.err?`<p class="b r" style="margin-top:8px">${esc(f.err)}</p>`:''}${f.ean?`<div class="mut" style="margin-top:6px">Штрихкод с упаковки: <b>${esc(f.ean)}</b>, запишется в карточку.</div>`:''}${f.reading?'<div class="mut" style="margin-top:6px">Читаю этикетку на фото…</div>':''}${f.hint||''}`}
+function pfRedraw(){const b=$('#pfph');if(b)b.innerHTML=pfBox()}
+A.pfShoot=()=>camOpen({mode:'photo',title:'Фото детали',onPhoto:sh=>pfAddShot(sh,null)});
+A.pfDel=i=>{ui.pf.photos.splice(+i,1);pfRedraw()};
+A.pfOem=v=>{const i=document.querySelector('#dlg input[name=oem]');if(i)i.value=v};
+async function pfAddShot(sh,rec){const f=ui.pf;f.err='';f.busy++;pfRedraw();if(rec)pfHints(rec);else pfRecognize(sh);
+  try{const x=await upPhoto(sh,'Запчасть');f.photos.push(x)}catch(e){f.err='Фото не сохранилось: '+e.message+'. Попробуйте ещё раз.'}finally{f.busy--;pfRedraw()}}
+async function pfRecognize(sh){const f=ui.pf;f.reading=true;pfRedraw();let codes=[],text='';try{codes=await readCodes(sh.cv)}catch(e){}try{text=await readText(sh.cv)}catch(e){}f.reading=false;if(ui.pf!==f)return;pfHints({codes,text,toks:textTokens(text)})}
+function pfHints(r){const f=ui.pf;if(!f.ean){const e=(r.codes||[]).find(c=>/^\d{8,14}$/.test(c));if(e)f.ean=e}
+  const same=matchParts(r.codes,r.text).filter(h=>h.s>=80&&h.p.id!==f.id);const all=(r.toks||[]).filter(t=>t!==f.ean),toks=all.filter(t=>!all.some(u=>u!==t&&u.includes(t))).slice(0,8);
+  f.hint=(same.length?`<div class="pan" style="margin-top:8px"><b>Похоже, такая позиция уже есть:</b> ${same.map(h=>`<button type="button" class="sm" data-a="part" data-v="${esc(h.p.id)}">${esc(h.p.name)}</button>`).join(' ')}</div>`:'')
+    +(toks.length?`<div class="mut" style="margin-top:6px">Номера с этикетки, нажмите, чтобы подставить в OEM: ${toks.map(t=>`<button type="button" class="sm" data-a="pfOem" data-v="${esc(t)}">${esc(t)}</button>`).join(' ')}</div>`:'');pfRedraw()}
+function newMeta(np,ean){buildMeta(np);np.ids=np.ids.filter(x=>x.t!=='EAN'&&x.t!=='Артикул поставщика');if(ean&&!findById(ean))np.ids.push({t:'EAN',b:'—',v:ean,g:'штрихкод на упаковке'});
+  np.label=np.ids.some(x=>x.t==='EAN')?'Производителя':'Своя';np.attrs={};np.offers=[{sup:np.sup,sku:'',price:np.cost,lead:Sup(np.sup).lead,moq:np.pack||1}]}
+
+/* Распознавание в приёмке и каталоге */
+function mScan(v){v=String(v||'').trim().toUpperCase().replace(/\s+/g,'');const o=mo();if(!v||!o)return null;const i=o.lines.findIndex(l=>pIds(P(l.p)).some(x=>nrm(x.v)===nrm(v)));
+  if(i<0){const fp=findById(v);if(fp)return {msg:'Это '+fp.name+', его нет в этой поставке. Отложите в зону приёмки.',warn:1};ui.m.unknown=v;render();return {close:1}}
+  ui.m.acc[i]=(ui.m.acc[i]||0)+1;const l=o.lines[i];render();return {msg:P(l.p).name+': '+ui.m.acc[i]+' из '+Math.max(0,l.q-l.rcv)+', ячейка '+lcell(l)}}
+A.mCam=()=>{const o=mo();if(!o)return;camOpen({mode:'scan',title:'Приёмка '+o.id,pool:o.lines.map(l=>l.p),onCode:mScan,
+  onPick:(p,sh)=>{const i=o.lines.findIndex(l=>l.p===p.id);if(i<0){toast('Это '+p.name+', его нет в этой поставке. Отложите в зону приёмки.');return}
+    ui.m.acc[i]=(ui.m.acc[i]||0)+1;render();toast(p.name+': '+ui.m.acc[i]+' из '+Math.max(0,o.lines[i].q-o.lines[i].rcv));if(!pPh(p).length&&sh)attachPhoto(p.id,sh)},
+  onNew:(sh,rec)=>partForm(null,{shot:sh,rec})})};
+A.mNewPart=()=>{const c=ui.m.unknown;ui.m.unknown=null;render();partForm(null,{rec:{codes:[c],text:'',toks:[]}})};
+A.mBadPh=i=>{const o=mo();camOpen({mode:'photo',title:'Фото брака',onPhoto:async sh=>{toast('Загружаю фото брака…');
+  try{const x=await upPhoto(sh,'Брак '+(o?o.id:''));(ui.m.photo[i]=Array.isArray(ui.m.photo[i])?ui.m.photo[i]:[]).push(x);render();toast('Фото брака сохранено')}catch(e){toast('Фото не сохранилось: '+e.message)}}})};
+A.pPhoto=id=>{const p=P(id);if(p)camOpen({mode:'photo',title:'Фото: '+p.name,onPhoto:sh=>attachPhoto(id,sh)})};
+function flashRow(i){const r=$('#rr'+i);if(!r)return;r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')}
+A.rCam=()=>{const o=st.pos.find(x=>x.id===ui.rcv);if(!o)return;const line=pid=>o.lines.findIndex(l=>l.p===pid);
+  camOpen({mode:'scan',title:'Приёмка '+o.id,pool:o.lines.map(l=>l.p),
+    onCode:c=>{const p=findById(c);if(!p)return {msg:'Штрихкод '+c+' не найден в каталоге.',warn:1,unknown:1};const i=line(p.id);if(i<0)return {msg:'Это '+p.name+', его нет в этой поставке.',warn:1};camClose();flashRow(i);toast('Строка '+(i+1)+': '+p.name);return null},
+    onPick:(p,sh)=>{const i=line(p.id);if(i<0)toast('Это '+p.name+', его нет в этой поставке.');else{flashRow(i);toast('Строка '+(i+1)+': '+p.name)}if(!pPh(p).length&&sh)attachPhoto(p.id,sh)},
+    onNew:(sh,rec)=>partForm(null,{shot:sh,rec})})};
+A.catCam=()=>camOpen({mode:'scan',title:'Найти деталь по фото',
+  onCode:c=>{const p=findById(c);if(!p)return {msg:'Штрихкод '+c+' не найден в каталоге.',warn:1,unknown:1};camClose();A.part(p.id);return null},
+  onPick:(p,sh)=>{A.part(p.id);if(!pPh(p).length&&sh)attachPhoto(p.id,sh)},
+  onNew:(sh,rec)=>partForm(null,{shot:sh,rec})});
+
+/* ---------- Счёт поставщика из файла: PDF, фото, CSV ---------- */
+let pdfLib=null;
+async function pdfText(f,prog){if(!pdfLib)pdfLib=import(LIB.pdf).then(m=>{m.GlobalWorkerOptions.workerSrc=LIB.pdfw;return m}).catch(e=>{pdfLib=null;throw new Error('Не загрузился модуль PDF, проверьте интернет')});
+  const lib=await pdfLib;const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const pages=[];
+  for(let n=1;n<=Math.min(doc.numPages,10);n++){const pg=await doc.getPage(n);const tc=await pg.getTextContent();const rows=[];
+    tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]),x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<=3);if(!r){r={y,c:[]};rows.push(r)}r.c.push([x,it.str])});
+    rows.sort((a,b)=>b.y-a.y);let t=rows.map(r=>r.c.sort((a,b)=>a[0]-b[0]).map(c=>c[1]).join('  ')).join('\n');
+    if(t.replace(/\s/g,'').length<20){if(prog)prog('Страница '+n+' без текстового слоя, распознаю как картинку…');const vp=pg.getViewport({scale:2});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;t=await readText(cv,p=>prog&&prog('Распознаю страницу '+n+': '+p+'%'))}
+    pages.push(t)}return pages.join('\n')}
+const numVal=s=>{s=String(s).replace(/[€\s]/g,'');if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');else s=s.replace(',','.');const v=parseFloat(s);return isFinite(v)?v:null};
+function lineNums(t){return (String(t).match(/\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g)||[]).map(numVal).filter(v=>v!==null)}
+function parseInvoice(text,po0){const lines=String(text).split(/\r?\n/).map(s=>s.trim()).filter(Boolean),idx=idIndex(),out=[],raw=[];
+  const g=(re)=>{const m=text.match(re);return m?m[m.length-1].trim():''};
+  const no=g(/(?:invoice|inv\.?|сч[её]т(?:-фактура)?|τιμολόγιο|bill)\s*(?:no\.?|number|nr\.?|№|#|номер)?\s*[:.]?\s*((?=[A-ZА-Я0-9\-/]*\d)[A-ZА-Я0-9][A-ZА-Я0-9\-/]{2,})/i);
+  const poM=text.match(/PO[-\s]?(\d{3,6})/i),poId=po0||(poM?'PO-'+poM[1]:'');
+  const dt=g(/(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})/);
+  const tot=(()=>{const m=[...text.matchAll(/(?:total|итого|всего|к оплате|amount due|σύνολο)[^\d\n]{0,30}([\d\s.,]+\d)/gi)].map(x=>numVal(x[1])).filter(v=>v);return m.length?m[m.length-1]:null})();
+  const po=st.pos.find(x=>x.id===poId);
+  lines.forEach(t=>{const h=matchParts([],t,po?po.lines.map(l=>l.p):null,idx).filter(x=>x.s>=60);if(!h.length){if(/\d/.test(t)&&t.length>6)raw.push(t);return}
+    const p=h[0].p,ids=pIds(p).map(x=>nrm(x.v)),nums=lineNums(t).filter(v=>!ids.includes(String(v)));const l=po&&po.lines.find(x=>x.p===p.id);let q=null,pr=null;
+    for(let a=0;a<nums.length&&q===null;a++)for(let b=0;b<nums.length&&q===null;b++)for(let c=0;c<nums.length;c++){if(a===b||b===c||a===c)continue;const A1=nums[a],B=nums[b],C=nums[c];if(Number.isInteger(A1)&&A1>0&&A1<=10000&&B>0&&Math.abs(A1*B-C)<=0.02+C*0.001&&C>B){q=A1;pr=B;break}}
+    if(q===null){q=nums.find(v=>Number.isInteger(v)&&v>0&&v<=10000)||1;pr=l?(nums.find(v=>Math.abs(v-l.price)<=l.price*0.3&&v!==q)||l.price):(nums.find(v=>!Number.isInteger(v))||p.cost)}
+    const e=out.find(x=>x.p===p.id);if(e){e.q+=q}else out.push({p:p.id,sku:p.sku,q,price:pr,src:t,why:h[0].why})});
+  return {no,poId,date:dt,total:tot,lines:out,raw:raw.slice(0,30)}}
+function guessPo(inv){if(st.pos.some(x=>x.id===inv.poId))return inv.poId;const ps=new Set(inv.lines.map(l=>l.p));let best='',bs=0;
+  st.pos.filter(o=>o.status!=='Черновик'&&!o.invoice).forEach(o=>{const s=o.lines.filter(l=>ps.has(l.p)).length;if(s>bs){bs=s;best=o.id}});return best}
+A.invUp=v=>{ui.inv={po:v||'',step:'file'};openDlg(`<h2>Счёт поставщика из файла</h2><p class="mut">Загрузите счёт в PDF, фото или скан счёта, или CSV. Система прочтёт номер счёта, позиции, количество и цены, сопоставит с заказом и покажет всё на проверку. В систему попадёт только то, что вы подтвердите.</p>
+  <div class="row" style="margin:12px 0"><label class="fbtn pri">Выбрать файл<input type="file" id="invfile" accept="application/pdf,image/\x2a,.pdf,.csv,.txt"></label><button data-a="invCam">Сфотографировать счёт</button></div>
+  <details><summary>Или вставить текст счёта</summary><textarea id="invtxt" rows="6" style="width:100%;margin-top:8px;font:14px/1.4 ui-monospace,monospace;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)" placeholder="Скопируйте текст из письма или PDF"></textarea><button style="margin-top:8px" data-a="invTxt">Распознать текст</button></details>
+  <p id="invst" class="mut" style="margin-top:12px"></p><div class="row" style="margin-top:12px"><button data-a="close">Отмена</button></div>`)};
+const invSt=t=>{const e=$('#invst');if(e)e.textContent=t};
+A.invCam=()=>camOpen({mode:'photo',title:'Фото счёта',onPhoto:async sh=>{ui.inv.file={b64:sh.data.split(',')[1],mime:'image/jpeg',name:'Счёт '+stamp()+'.jpg'};invSt('Распознаю текст счёта…');try{invParsed(await readText(sh.cv,p=>invSt('Распознаю текст счёта: '+p+'%')))}catch(e){invSt(e.message)}}});
+A.invTxt=()=>{const t=$('#invtxt').value.trim();if(t)invParsed(t)};
+async function invFile(f){if(!f)return;const name=f.name||'счёт';invSt('Читаю '+name+'…');
+  try{let text;if(/pdf$/i.test(f.type)||/\.pdf$/i.test(name))text=await pdfText(f,invSt);else if(/^image\//.test(f.type)){const im=await fileImg(f);text=await readText(frameCanvas(im,2400),p=>invSt('Распознаю текст: '+p+'%'))}else text=await f.text();
+    if(f.size<=15e6)ui.inv.file={b64:await fileB64(f),mime:f.type||'application/octet-stream',name};invParsed(text)}
+  catch(e){invSt('Не получилось прочитать файл: '+e.message)}}
+function invParsed(text){const inv=parseInvoice(text,ui.inv.po);if(!ui.inv.po)inv.poId=guessPo(inv);ui.inv=Object.assign(ui.inv,{step:'check',text},inv);invCheck()}
+function invCheck(){const v=ui.inv,o=st.pos.find(x=>x.id===v.poId),sum=v.lines.reduce((a,l)=>a+l.q*l.price,0);
+  const opts=st.pos.filter(x=>x.status!=='Черновик').slice().reverse().map(x=>`<option value="${esc(x.id)}" ${x.id===v.poId?'selected':''}>${esc(x.id)} · ${esc(Sup(x.sup).name)}</option>`).join('');
+  const rows=v.lines.map((l,i)=>{const p=P(l.p),ol=o&&o.lines.find(x=>x.p===l.p);return `<tr><td><b>${esc(p.name)}</b><div class="mut">${esc(p.sku)} · найдено: ${esc(l.why)}</div></td><td class="num">${ol?ol.q+' × '+money(ol.price):'<span class="b r">нет в заказе</span>'}</td><td><input class="ivq" data-i="${i}" type="number" min="0" value="${l.q}" style="width:80px" aria-label="Кол-во"></td><td><input class="ivp" data-i="${i}" type="number" min="0" step="0.01" value="${l.price}" style="width:96px" aria-label="Цена"></td><td><button type="button" class="sm" data-a="invDel" data-v="${i}" aria-label="Убрать строку">×</button></td></tr>`}).join('');
+  openDlg(`<h2>Проверьте счёт</h2><p class="mut">Это то, что система прочла в файле. Исправьте ошибки и подтвердите. Счёт попадёт в заказ для сверки «заказ, приёмка, счёт».</p>
+  <div class="form"><label>Заказ<select id="ivpo"><option value="">не выбран</option>${opts}</select></label><label>Номер счёта<input id="ivno" value="${esc(v.no)}" placeholder="INV-5521"></label><label>Дата в счёте<input id="ivdt" value="${esc(v.date)}"></label></div>
+  <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Позиция</th><th class="num">В заказе</th><th>Кол-во</th><th>Цена, €</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="mut">Позиции не распознаны. Добавьте их ниже.</td></tr>'}</tbody></table></div>
+  <form data-a="invAdd" class="form" style="margin-top:8px"><label class="wide">Добавить позицию<select name="p">${(o?o.lines.map(l=>P(l.p)):st.parts).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.sku)}</option>`).join('')}</select></label><label>Кол-во<input name="q" type="number" min="1" value="1"></label><label>Цена, €<input name="price" type="number" min="0" step="0.01" value="0"></label><button>Добавить</button></form>
+  <p style="margin-top:12px"><b>Итого по строкам: <span id="ivsum">${money(sum)}</span></b>${v.total?` · в документе: <b>${money(v.total)}</b>${Math.abs(v.total-sum)>0.01?' <span class="b a">не совпадает, проверьте строки или НДС</span>':' <span class="b s">совпадает</span>'}`:''}</p>
+  ${v.raw.length?`<details><summary>Строки, которые не удалось сопоставить (${v.raw.length})</summary><pre class="ivraw">${esc(v.raw.join('\n'))}</pre></details>`:''}
+  <div class="row" style="margin-top:16px"><button class="pri" data-a="invOk" ${v.lines.length?'':'disabled'}>Подтвердить и внести</button><button data-a="invUp" data-v="${esc(v.poId||'')}">Другой файл</button><button data-a="close">Отмена</button></div>`)}
+function invRead(){const v=ui.inv;document.querySelectorAll('.ivq').forEach(x=>{v.lines[+x.dataset.i].q=Math.max(0,parseFloat(x.value)||0)});document.querySelectorAll('.ivp').forEach(x=>{v.lines[+x.dataset.i].price=Math.max(0,parseFloat(x.value)||0)});
+  const po=$('#ivpo');if(po)v.poId=po.value;const no=$('#ivno');if(no)v.no=no.value.trim();const dt=$('#ivdt');if(dt)v.date=dt.value.trim()}
+A.invDel=i=>{invRead();ui.inv.lines.splice(+i,1);invCheck()};
+A.invAdd=f=>{invRead();const d=Object.fromEntries(new FormData(f)),p=P(d.p);if(!p)return;ui.inv.lines.push({p:p.id,sku:p.sku,q:+d.q||1,price:+d.price||0,why:'добавлено вручную'});invCheck()};
+A.invOk=async()=>{invRead();const v=ui.inv,o=st.pos.find(x=>x.id===v.poId);const b=document.querySelector('[data-a=invOk]');
+  if(!o){toast('Выберите заказ, к которому относится счёт');return}if(!v.no){toast('Укажите номер счёта');return}
+  let file=null;if(v.file&&window.__WMS_GAS){if(b){b.disabled=true;b.textContent='Сохраняю файл счёта…'}try{file=await window.__wmsCall('api_fileUpload',v.file.b64,v.file.mime,v.no+' · '+o.id+' · '+v.file.name)}catch(e){toast('Файл счёта не сохранился в Drive: '+e.message+'. Данные всё равно внесены.')}}
+  const id='A'+Date.now();closeDlg();
+  act('',()=>{st.responses.push({id,ts:stamp(),type:'Счёт',po:o.id,sup:o.sup,eta:'',doc:v.no,lines:v.lines.map(l=>({sku:l.sku,q:l.q,price:l.price})),comment:'загружен из файла'+(v.date?', дата в счёте '+v.date:''),st:'new'})});
+  A.applyResp(id);if(file&&o.invoice){o.invoice.file=file.url;o.invoice.fileId=file.id;save()}ui.po=o.id};
+
+const CAMSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>';
+$('#camdlg').addEventListener('close',camStop);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='FORM')return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset.v,b)}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='scan'){e.preventDefault();const v=e.target.value.trim().toUpperCase().replace(/\s+/g,'');const o=mo();if(!v||!o)return;const i=o.lines.findIndex(l=>pIds(P(l.p)).some(x=>nrm(x.v)===nrm(v)));
-    if(i<0){const fp=findById(v);if(fp){toast(`Это ${fp.name}, его нет в этой поставке. Отложите в зону приёмки.`)}else{ui.m.unknown=v;render()}e.target.value='';return}ui.m.acc[i]=(ui.m.acc[i]||0)+1;const l=o.lines[i];render();const s=$('#scan');if(s)s.focus();toast(`${P(l.p).name}: ${ui.m.acc[i]} из ${Math.max(0,l.q-l.rcv)}, ячейка ${P(l.p).cell}`);return}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='scan'){e.preventDefault();const r=mScan(e.target.value);e.target.value='';if(r&&r.msg){toast(r.msg);const s=$('#scan');if(s)s.focus()}return}
   if(e.key==='Enter'&&e.target.matches('tr.click')){const f=A[e.target.dataset.a];if(f)f(e.target.dataset.v)}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=A[e.target.dataset.a];if(f)f(e.target)});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){ui.q=t.value;$('#tbl').innerHTML=stockTable()}else if(t.id==='cq'){ui.cq=t.value;$('#ctbl').innerHTML=catPartsTable()}else if(t.id==='lgQ'||t.id==='lgRef'){LG[t.id==='lgQ'?'q':'ref']=t.value;saveLG();$('#logtbl').innerHTML=logTable()}else if(t.id==='carq'){ui.carq=t.value;ui.carN=50;$('#cartbl').innerHTML=catCarsTable()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('ivq')||t.classList.contains('ivp')){invRead();const x=$('#ivsum');if(x)x.textContent=money(ui.inv.lines.reduce((a,l)=>a+l.q*l.price,0));return}if(t.id==='q'){ui.q=t.value;$('#tbl').innerHTML=stockTable()}else if(t.id==='cq'){ui.cq=t.value;$('#ctbl').innerHTML=catPartsTable()}else if(t.id==='lgQ'||t.id==='lgRef'){LG[t.id==='lgQ'?'q':'ref']=t.value;saveLG();$('#logtbl').innerHTML=logTable()}else if(t.id==='carq'){ui.carq=t.value;ui.carN=50;$('#cartbl').innerHTML=catCarsTable()}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='cat'){ui.cat=t.value;$('#tbl').innerHTML=stockTable()}
   else if(t.id==='low'){ui.low=t.checked;$('#tbl').innerHTML=stockTable()}
@@ -1339,7 +1556,8 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='fs'){ui.f.sup=t.value;ui.f.po=null;render()}
   else if(t.id==='fp'){ui.f.po=t.value;render()}
   else if(t.classList.contains('ic')){const s=st.counts.find(x=>x.status==='В работе');s.lines[+t.dataset.i].fact=t.value===''?null:Math.max(0,parseInt(t.value)||0);save();const k=s.lines.filter(l=>l.fact!==null).length;const b=document.querySelector('[data-a=invPost]');if(b)b.disabled=k<s.lines.length}
-  else if(t.classList.contains('mph')){ui.m.photo[t.dataset.i]=t.files.length;render()}
+  else if(t.id==='camfile'){camFile(t.files[0]);t.value=''}
+  else if(t.id==='invfile'){invFile(t.files[0]);t.value=''}
   else if(t.id==='me'){ui.me=t.value}
   else if(t.id==='lblmode'){const p=P(t.dataset.v);act(`Этикетка: ${t.value.toLowerCase()}`,()=>{p.label=t.value});ui.ct='store';A.part(p.id)}
   else if(t.id==='cm'){ui.cm=t.value;$('#ctbl').innerHTML=catPartsTable()}

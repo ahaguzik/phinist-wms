@@ -19,7 +19,7 @@ const APP = {
 
 /* Таблицы: ключ состояния -> [лист, ключевое поле, подписи колонок] */
 const TABLES = {
-  parts:    ['Запчасти', 'id', {id:'ID', sku:'Наш артикул', name:'Наименование', cat:'Категория', fits:'Применимость', cell:'Ячейка', qty:'Остаток', min:'Мин.', max:'Макс.', cost:'Цена закупки', sup:'Осн. поставщик', unit:'Ед.', oem:'OEM', analogs:'Аналоги', pack:'Кратность', hist:'Расход по неделям', lastCount:'Посл. пересчёт', ids:'Идентификаторы', label:'Этикетка', comp:'Совместимость', attrs:'Характеристики', offers:'Предложения поставщиков', special:'Под заказ'}],
+  parts:    ['Запчасти', 'id', {id:'ID', sku:'Наш артикул', name:'Наименование', cat:'Категория', fits:'Применимость', cell:'Ячейка', qty:'Остаток', min:'Мин.', max:'Макс.', cost:'Цена закупки', sup:'Осн. поставщик', unit:'Ед.', oem:'OEM', analogs:'Аналоги', pack:'Кратность', hist:'Расход по неделям', lastCount:'Посл. пересчёт', ids:'Идентификаторы', label:'Этикетка', comp:'Совместимость', attrs:'Характеристики', offers:'Предложения поставщиков', special:'Под заказ', photos:'Фото'}],
   sups:     ['Поставщики', 'id', {id:'ID', name:'Название', lead:'Срок, дн.', onTime:'Вовремя, %', terms:'Условия', email:'Email', contact:'Контакт'}],
   models:   ['Модели', 'id', {id:'ID', brand:'Марка', model:'Модель', years:'Годы', engine:'Двигатель', n:'Машин в парке', vin:'Префикс VIN'}],
   cars:     ['Машины', 'plate', {plate:'Госномер', m:'Модель', year:'Год', km:'Пробег', vin:'VIN', st:'Статус'}],
@@ -27,7 +27,7 @@ const TABLES = {
   posts:    ['Посты', 'n', {n:'Пост', type:'Тип'}],
   staff:    ['Сотрудники', 'name', {name:'Имя'}],
   repairs:  ['Ремонты', 'id', {id:'Наряд', plate:'Госномер', model:'Модель', km:'Пробег', reason:'Причина', mech:'Механик', status:'Статус', opened:'Открыт', lines:'Запчасти', kind:'Тип', post:'Пост', waitSince:'Ждёт с', client:'Клиент', phone:'Телефон', markup:'Наценка, %', approved:'Смета согласована'}],
-  pos:      ['Заказы поставщикам', 'id', {id:'Заказ', sup:'Поставщик', status:'Статус', created:'Создан', sent:'Отправлен', confirmed:'Подтверждён', eta:'Ожидается', lines:'Строки', claims:'Претензии'}],
+  pos:      ['Заказы поставщикам', 'id', {id:'Заказ', sup:'Поставщик', status:'Статус', created:'Создан', sent:'Отправлен', confirmed:'Подтверждён', eta:'Ожидается', lines:'Строки', claims:'Претензии', invoice:'Счёт'}],
   moves:    ['Журнал движений', '_k', {_k:'Ключ', ts:'Время', type:'Операция', p:'Запчасть', q:'Кол-во', ref:'Основание'}],
   responses:['Ответы поставщиков', 'id', {id:'ID', ts:'Время', type:'Тип', po:'Заказ', sup:'Поставщик', eta:'Срок', doc:'Документ', lines:'Строки', comment:'Комментарий', st:'Статус'}],
   remote:   ['Форма поставщиков (входящие)', 'id', {id:'ID', ts:'Время', type:'Тип', po:'Заказ', sup:'Поставщик', eta:'Срок', doc:'Документ', lines:'Строки', comment:'Комментарий', st:'Статус'}],
@@ -55,7 +55,7 @@ function doGet() {
 
 /* ---------------- JSON API для сайта ---------------- */
 let REQ_EMAIL = null;
-const API = {api_bootstrap, api_load, api_init, api_save, api_rev, api_users, api_saveUsers, api_backupCfg, api_saveBackupCfg, api_backupNow, api_backups, api_exportJson, api_restore};
+const API = {api_bootstrap, api_load, api_init, api_save, api_rev, api_users, api_saveUsers, api_backupCfg, api_saveBackupCfg, api_backupNow, api_backups, api_exportJson, api_restore, api_photoUpload, api_photoGet, api_fileUpload};
 const SESSION_DAYS = 30;
 
 function doPost(e) {
@@ -410,6 +410,42 @@ function api_restore(fileId) {
     writeMeta_(ss, meta);
     return bump_();
   });
+}
+
+/* ---------------- Фото деталей и файлы счетов (Google Drive) ---------------- */
+const PHOTO_FOLDER = 'Phinist WMS — фото и документы';
+function photoFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PHOTO_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder(PHOTO_FOLDER);
+  props.setProperty('PHOTO_FOLDER_ID', f.getId());
+  return f;
+}
+function saveFile_(b64, mime, name, desc, share) {
+  const u = currentUser_();
+  if (!b64) throw new Error('Пустой файл');
+  if (b64.length > 20e6) throw new Error('Файл больше 15 МБ');
+  const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd_HH-mm-ss');
+  const blob = Utilities.newBlob(Utilities.base64Decode(b64), mime, String(name || stamp).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120));
+  const f = photoFolder_().createFile(blob);
+  f.setDescription((desc || '') + ' · ' + u.email + ' · ' + stamp);
+  // Фото деталей открываем по ссылке, чтобы они показывались в приложении без лишних запросов. Если домен запрещает, отдаём через api_photoGet.
+  if (share) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {} }
+  return {id: f.getId(), url: f.getUrl()};
+}
+function api_photoUpload(b64, kind) {
+  const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd_HH-mm-ss');
+  return saveFile_(b64, 'image/jpeg', (kind || 'Фото') + ' ' + stamp + '.jpg', kind || 'Фото', true);
+}
+function api_fileUpload(b64, mime, name) { return saveFile_(b64, mime || 'application/octet-stream', name, 'Счёт поставщика', false); }
+function api_photoGet(id) {
+  currentUser_();
+  const f = DriveApp.getFileById(id);
+  const folderId = photoFolder_().getId();
+  let ok = false; const it = f.getParents(); while (it.hasNext()) if (it.next().getId() === folderId) ok = true;
+  if (!ok) throw new Error('Фото не найдено');
+  return Utilities.base64Encode(f.getBlob().getBytes());
 }
 
 /* ---------------- Бэкап ---------------- */
